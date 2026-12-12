@@ -38,7 +38,7 @@ export async function openApp(browser, url, { theme, width }) {
     Store.put('budgets', { id: Fin.budgetId(D.monthKey(t), 'Groceries'), month: D.monthKey(t), category: 'Groceries', planned: 150 });
     Store.put('experiments', { id: 'look-exp', name: 'exp-002', status: 'Running', date: t, cohort: 'cohort-name-v2', split: 'holdout', preproc: 'preproc v1' });
     Store.put('goals', { id: 'look-goal', title: 'Walk more', area: 'gym', horizon: 'This month', status: 'Paused' });
-    Store.patch('hobbies', 'seed-hobby-photography', { skills: [{ id: 's0', text: 'Manual exposure', stage: 0 }, { id: 's1', text: 'Night shots', stage: 1 }, { id: 's2', text: 'Framing', stage: 2 }], tries: [{ id: 't0', text: 'Film camera' }, { id: 't1', text: 'Macro', done: true, doneAt: t }], buys: [{ id: 'b0', text: 'Tripod', price: 80 }] });
+    Store.patch('hobbies', 'seed-hobby-photography', { skills: [{ id: 's0', name: 'Manual exposure', stage: 0 }, { id: 's1', name: 'Night shots', stage: 1 }, { id: 's2', name: 'Framing', stage: 2 }], tries: [{ id: 't0', text: 'Film camera' }, { id: 't1', text: 'Macro', done: true, doneAt: t }], buys: [{ id: 'b0', text: 'Tripod', price: 80 }] });
     Store.put('hobbyLogs', { id: 'look-hlog', hobbyId: 'seed-hobby-photography', date: t, note: 'Shot the river', minutes: 40 });
     bump();
   });
@@ -124,7 +124,7 @@ const collectText = (rootSel) => {
 export async function contrastProblems(page, root = 'body') {
   await page.evaluate(inPage);
   const items = await page.evaluate(collectText, root);
-  const style = await page.addStyleTag({ content: '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;text-decoration-color:transparent!important}::placeholder{color:transparent!important}svg text{fill:transparent!important}' });
+  const style = await page.addStyleTag({ content: '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;text-decoration-color:transparent!important;text-overflow:clip!important}::placeholder{color:transparent!important}svg text{fill:transparent!important}' });
   const png = await page.screenshot({ animations: 'disabled', scale: 'css' });
   await style.evaluate((n) => n.remove());
   const bad = await page.evaluate(async ([list, b64]) => {

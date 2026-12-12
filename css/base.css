@@ -1204,7 +1204,7 @@ select.select.sm,.fi-row select.select,.tx-row select.select{background-position
 .tt-range b{min-width:0;padding:0 6px;white-space:nowrap}
 .tt-abar{display:flex;gap:3px;align-items:flex-end}
 .tt-abar>div{display:flex;flex-direction:column;gap:5px;min-width:6px}
-.tt-al{font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);height:1.1em}
+.tt-al{font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);height:1.4em;line-height:1.4}
 .tt-abar i{display:block;height:5px;border-radius:var(--r-pill)}
 .tc{padding:0;overflow:hidden}
 .tc-in{overflow-x:auto}
@@ -1229,11 +1229,11 @@ select.select.sm,.fi-row select.select,.tx-row select.select{background-position
 .tc-col.today{background:color-mix(in srgb,var(--accent-soft) 35%,transparent)}
 .tc-b{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 7px;border-radius:var(--r-s);border:0;border-left:3px solid color-mix(in srgb,var(--tb) 30%,var(--text));background:var(--tb);color:var(--text);font:inherit;font-size:.78rem;text-align:left;cursor:pointer;overflow:hidden;line-height:1.25;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:filter .15s}
 .tc-b:hover{filter:brightness(.97);z-index:1}
-.tc-b b{font-weight:600;max-width:100%}
+.tc-b b{font-weight:600;max-width:100%;flex:none}
 .tc-a{color:var(--muted);font-size:.72rem;max-width:100%}
 .tc-t{margin-top:auto;font-size:.72rem;color:var(--muted)}
 .tc-b.tiny-b{flex-direction:row;align-items:center;gap:6px;padding:1px 6px}
-.tc-b.tiny-b .tc-a,.tc-b.tiny-b .tc-t{display:none}
+.tc-b.tiny-b .tc-a,.tc-b.tiny-b .tc-t,.tc-b.mid-b .tc-a{display:none}
 .tc-b.run{outline:2px solid var(--accent);outline-offset:-2px}
 .tc-now{position:absolute;left:0;right:0;height:2px;background:var(--danger);z-index:1;pointer-events:none}
 .tc-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger)}
@@ -1680,12 +1680,16 @@ td[data-differs]::after{content:" (differs)";color:var(--muted);font-weight:400}
   summary{min-height:40px;align-items:center}
   details>summary.small{padding:10px 0}
   .chart-table summary{padding:10px 0}
+  .tc-zoom{flex-direction:column}
+  .topbar .title{font-size:1.1rem}.tt-pill{padding:4px 8px;margin-right:0;gap:6px}
   /* a task's title reacts over its whole row; the project pill under it gets its own room */
   .item .body>.title{padding:11px 0;margin:-11px 0;min-height:42px}
   .item .meta{margin-top:5px}
   .item .meta:has(.proj-pill){margin-top:20px;padding-bottom:2px}
   .tk-gt,.agenda-day .title{min-height:40px;display:inline-flex;align-items:center}
-  .row-nw>.title.truncate{padding:10px 0;margin:-10px 0}
+  .row-nw>.title.truncate,.title[data-act]{padding:10px 0;margin:-10px 0}
+  .rot li .rot-go{line-height:40px}
+  .cal-month .evchip,.cal-week:not(.day) .evchip{text-overflow:clip}
   /* seven days across need the full width, so a habit's name sits above its row */
   .habit-grid{grid-template-columns:repeat(7,1fr)}
   .habit-grid>:nth-child(8n+1){grid-column:1/-1;margin-top:6px}

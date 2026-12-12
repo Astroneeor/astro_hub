@@ -59,6 +59,8 @@ h2,h3,.modal-head h3,.chart-cap,.nav-label,.eyebrow,.hh-date{font-family:var(--f
 h2,.hc-head h2,h3,.card-head h3,.chart-cap,.modal-head h3{font-size:.82rem;line-height:1.35}
 .eyebrow,.nav-label,.hh-date{font-size:.7rem}
 .chart-cap span{text-transform:none;letter-spacing:0}
+/* Names people type keep their own capitals. */
+.rv-title,.pj-name,.editor-inner .ttl,.input.display{font-family:var(--font-body);font-weight:700;letter-spacing:-.01em}
 /* Numbers are monospaced. */
 .num,.tile .v,.wk-num,.dn-c b,.dn-v,.dn-p,.ring span,.h-ring-in b,.h-cnt,.h-big,.h-sq,.hc-fig b,.tl-time,.wk-time,.tc-hours,.tc-n,.sn,.prev,.sugg,.due-d,.tt-clock,.fi-chip,table.table td.r,.cal-week .timecol,
 .input[type=number],.input[type=date],.input[type=time],.chart .grid text,.chart .xl text,.chart .goal text,.heat .hm-m,.heat .hm-d{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -81,6 +83,7 @@ html[data-theme="mission"] .sidebar .brand{font-family:var(--font-mono);font-siz
 html[data-theme="mission"] .bottomnav button[aria-current="page"]{box-shadow:inset 0 2px 0 var(--accent);border-radius:0}
 html[data-theme="mission"] .nav-item[aria-current="page"]{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
 html[data-theme="mission"] :is(.hchip,.hpill,.item).done{border-color:rgba(242,179,61,.5)}
+html[data-theme="mission"] .segmented button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(242,179,61,.5)}
 html[data-theme="mission"] .notice.danger{border:1px solid rgba(255,122,110,.45)}
 html[data-theme="mission"] .notice.warn{border:1px solid rgba(230,220,106,.35)}
 
@@ -187,7 +190,9 @@ html[data-theme="locked"] .wk-d.today .wk-dots .kmk:is(.task,.ext){background:tr
 html[data-theme="locked"] .wk-d.sel{background:var(--surface-3)}
 html[data-theme="locked"] .tc-dh.today .tc-n{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text)}
 html[data-theme="locked"] .tc-b{border:1px solid var(--line-strong);border-left:3px solid var(--text)}
-html[data-theme="locked"] .tc-b.tiny-b .tc-a{display:block;font-size:.66rem}
+/* Here the area is only told by its name, so it stays and the time goes when there is room for one. */
+html[data-theme="locked"] :is(.tc-b.tiny-b,.tc-b.mid-b) .tc-a{display:block;font-size:.66rem;min-width:0}
+html[data-theme="locked"] .tc-b.mid-b .tc-t{display:none}
 html[data-theme="locked"] .gl-card{border-left-color:var(--line-strong)}
 html[data-theme="locked"] .evchip.duetoo,html[data-theme="locked"] .cal-week .evblock.duetoo{box-shadow:none;border-right:3px double var(--text)}
 
@@ -203,3 +208,6 @@ html[data-theme="locked"] :is(.modal,.rv,.search-panel,.menu){background:var(--s
 html[data-theme="locked"] .rv-foot{background:transparent}
 html[data-theme="locked"] .rv-ov.full .rv{background:var(--bg)}
 html[data-theme="locked"] .empty{border:1px dashed var(--line-strong)}
+/* A done row is already unmistakable, so its words aren't struck through as well. */
+html[data-theme="locked"] :is(.item.done .title,.h-row.ok .h-label>span,.h-tile.ok .h-label b){text-decoration:none;color:var(--text);font-weight:600}
+html[data-theme="locked"] .h-rows{gap:2px}

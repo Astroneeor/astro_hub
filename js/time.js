@@ -60,7 +60,7 @@ function ttLanes(list) {
 function ttBlock(x, date, hh) {
   const e = x.e; const day0 = TT.ms(date, '00:00'); const m0 = Math.max(0, (e.startMs - day0) / 6e4); const m1 = Math.min(1440, ((e.endMs || Date.now()) - day0) / 6e4);
   const top = m0 * hh / 60, h = Math.max(16, (m1 - m0) * hh / 60); const run = !e.endMs; const a = e.area || 'other';
-  return `<button type="button" class="tc-b ${run ? 'run' : ''} ${h < 40 ? 'tiny-b' : ''}" data-act="ttEdit" data-id="${e.id}" style="top:${top}px;height:${h}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px);--tb:var(--t-${esc(a)})" ${run ? `data-tt-grow="${e.startMs}" data-hh="${hh}" data-m0="${m0}"` : ''} title="${esc((e.description || 'No description') + ' · ' + areaLabel(a))}">
+  return `<button type="button" class="tc-b ${run ? 'run' : ''} ${h < 40 ? 'tiny-b' : h < 62 ? 'mid-b' : ''}" data-act="ttEdit" data-id="${e.id}" style="top:${top}px;height:${h}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px);--tb:var(--t-${esc(a)})" ${run ? `data-tt-grow="${e.startMs}" data-hh="${hh}" data-m0="${m0}"` : ''} title="${esc((e.description || 'No description') + ' · ' + areaLabel(a))}">
     <b class="truncate">${esc(e.description || 'No description')}</b><span class="tc-a truncate">${esc(areaLabel(a))}</span><span class="tc-t num" ${run ? `data-tt-live="${e.startMs}"` : ''}>${TT.clock(TT.dur(e))}</span></button>`;
 }
 function ttCalendar(days) {
