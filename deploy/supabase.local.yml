@@ -70,7 +70,13 @@ services:
       GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
       GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://station.neeorlab.dev/auth/v1/callback
 
+# Small ranges of our own: Docker's shared pool on this machine only has room for about 30 networks and is full.
 networks:
+  default:
+    ipam:
+      config: [{ subnet: 10.89.10.0/24 }]
   # Shared with the Station app, which declares it `external: true`. Created by this stack's `up`.
   station-net:
     name: station-net
+    ipam:
+      config: [{ subnet: 10.89.11.0/24 }]

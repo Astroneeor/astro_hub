@@ -51,8 +51,22 @@ is in `hook_before_user_created` in the migration.
 
 `backup-supabase.sh` (03:30 nightly, kept 14 days) writes `db-supabase-station-*.sql.gz` and
 `storage-supabase-station-*.tar.gz` to `/mnt/share/backups/supabase`. Both hold only encrypted contents, and are
-useless without the master key. To restore: stop both stacks, start an empty `db`, load the dump as
-`supabase_admin`, unpack the archive into `/mnt/storage/data/supabase-station`, then start both stacks.
+useless without the master key.
+
+To restore, with both stacks stopped and `/mnt/storage/data/supabase-station` moved aside (the steps below were tried on
+a copy on 2026-12-12; the "already exists" errors while loading are normal):
+
+```
+mkdir -p /mnt/storage/data/supabase-station/db
+tar -C /mnt/storage/data/supabase-station -xzf storage-supabase-station-<date>.tar.gz      # the files
+cd ~/docker-stacks/stacks/supabase-station && docker compose up -d db                       # wait until it's healthy
+docker exec supabase-station-db psql -U supabase_admin -d postgres -c 'drop schema auth cascade; drop schema storage cascade'
+zcat db-supabase-station-<date>.sql.gz | docker exec -i supabase-station-db psql -U supabase_admin -d postgres
+docker exec -i supabase-station-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < <checkout>/supabase/migrations/0001_station.sql
+docker compose up -d && cd ../station && docker compose up -d
+```
+
+The last migration run matters: a fresh database hands out wider table permissions, and it takes them back.
 
 ## Take it offline
 
