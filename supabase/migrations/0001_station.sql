@@ -16,6 +16,7 @@ create table if not exists public.records (
   user_id    uuid not null references auth.users (id) on delete cascade,
   id         text not null check (char_length(id) between 1 and 64),
   data       text not null check (char_length(data) <= 6000000),
+  size       int generated always as (char_length(data)) stored,
   updated_at bigint not null,
   synced_at  timestamptz not null default clock_timestamp(),
   primary key (user_id, id)
@@ -69,6 +70,29 @@ $$;
 drop trigger if exists records_stamp on public.records;
 create trigger records_stamp before insert or update on public.records
   for each row execute function public.records_stamp();
+
+-- One page of changes after a position, oldest first: at most 500 rows and about 8 MB, but always at least one row, so
+-- a run of photos can't build a giant answer.  Runs as the caller, so the policy above applies.
+create or replace function public.records_page(after_at timestamptz, after_id text)
+returns table (id text, data text, synced_at timestamptz, more boolean)
+language sql stable security invoker set search_path = ''
+as $$
+  with near as (
+    select r.id, r.synced_at, r.size
+      from public.records r
+     where r.user_id = (select auth.uid()) and (r.synced_at, r.id) > (after_at, after_id)
+     order by r.synced_at, r.id
+     limit 501
+  ), summed as (
+    select n.*, row_number() over w as nr, sum(n.size) over w - n.size as before, count(*) over () as total
+      from near n window w as (order by n.synced_at, n.id)
+  ), kept as (
+    select s.*, count(*) over () as kept from summed s where s.nr <= 500 and s.before < 8000000
+  )
+  select k.id, r.data, r.synced_at, k.kept < k.total
+    from kept k join public.records r on r.user_id = (select auth.uid()) and r.id = k.id
+   order by r.synced_at, r.id;
+$$;
 
 ---------------------------------------------------------------------------------------
 -- Files: one private bucket, one folder per account.  25 MB plus the encryption overhead.
@@ -146,10 +170,11 @@ create trigger station_unproven_password before update on auth.users
   for each row when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
   execute function public.auth_drop_unproven_password();
 
-revoke all on function public.records_stamp(), public.file_bytes(), public.delete_account(),
+revoke all on function public.records_stamp(), public.records_page(timestamptz, text), public.file_bytes(), public.delete_account(),
   public.hook_before_user_created(jsonb), public.purge_unconfirmed(), public.auth_drop_unproven_password()
   from public, anon, authenticated;
-grant execute on function public.file_bytes(), public.delete_account() to authenticated;
+grant execute on function public.records_page(timestamptz, text), public.file_bytes(), public.delete_account()
+  to authenticated;
 grant usage on schema public to supabase_auth_admin;
 grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin;
 

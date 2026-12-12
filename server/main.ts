@@ -1,3 +1,4 @@
+import { handleApi } from './api.ts';
 import { type Config, loadConfig } from './config.ts';
 import { loadStatic } from './static.ts';
 
@@ -37,12 +38,12 @@ export async function createHandler(cfg: Config, root: string): Promise<(req: Re
     version: files.version,
   };
 
-  // deno-lint-ignore require-await
   async function route(req: Request): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (pathname === '/healthz') return new Response('ok');
     if (pathname === '/config.json') return Response.json(publicConfig, { headers: { 'cache-control': 'no-store' } });
-    return files.serve(req);
+    if (pathname.startsWith('/api/')) return await handleApi(req, cfg);
+    return await files.serve(req);
   }
 
   return async (req) => {

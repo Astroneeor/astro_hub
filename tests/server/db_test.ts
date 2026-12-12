@@ -162,7 +162,7 @@ Deno.test('only the intended tables and functions are open', opts, async () => {
     (await sql`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
       and has_function_privilege(${role}, p.oid, 'EXECUTE') order by 1`).map((r) => r.proname);
   assert.deepEqual(await fns('anon'), []);
-  assert.deepEqual(await fns('authenticated'), ['delete_account', 'file_bytes']);
+  assert.deepEqual(await fns('authenticated'), ['delete_account', 'file_bytes', 'records_page']);
   assert.deepEqual(await fns('supabase_auth_admin'), ['hook_before_user_created']);
   const unpinned = await sql`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
     and not coalesce(p.proconfig @> array['search_path=""'], false)`;

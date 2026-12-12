@@ -21,3 +21,19 @@ fi
 CACHE="$HOME/.cache/station-deno"; mkdir -p "$CACHE" # only holds the test-only Postgres client
 docker run --rm "${net[@]}" --user "$(id -u):$(id -g)" -e DENO_DIR=/deno -v "$CACHE:/deno" -v "$ROOT:/app:ro" -w /app \
   denoland/deno:alpine-2.9.9 test --no-prompt --no-lock --allow-read --allow-write=/tmp --allow-env --allow-net --allow-sys "${files[@]}"
+
+# The database and the file folder must not contain anything readable (phrases come from tests/server/api_test.ts).
+if [[ " ${names[*]} " == *" api "* ]]; then
+  docker exec "$N-db" pg_dumpall -U supabase_admin > "$TMP/dump.sql"
+  docker cp -q "$N-storage:/var/lib/storage" "$TMP/files"
+  grep -q 'COPY public.records' "$TMP/dump.sql" && [ "$(find "$TMP/files" -type f | wc -l)" -gt 0 ] || { echo "leak check: nothing to check" >&2; exit 1; }
+  for phrase in zebra-lantern quietcollection private-filename; do
+    for pad in "" x xx; do # the three ways base64 can line up
+      enc=$(printf '%s%s' "$pad" "$phrase" | openssl base64 -A); pats=("$phrase" "${enc:4:12}")
+      for p in "${pats[@]}"; do
+        if grep -rqaF -- "$p" "$TMP/dump.sql" "$TMP/files"; then echo "LEAK: '$phrase' is readable in the database or files" >&2; exit 1; fi
+      done
+    done
+  done
+  echo "leak check: nothing readable in the database dump or file folder"
+fi
