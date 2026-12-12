@@ -37,11 +37,11 @@ const FinImport = {
   pdfjs: null,
   async pdfText(file) {
     if (!FinImport.pdfjs) {
-      const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+      const base = '/vendor/pdfjs/';
       try { FinImport.pdfjs = await import(base + 'pdf.min.mjs'); FinImport.pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs'; }
       catch (e) { throw new Error('Could not load the PDF reader (needs an internet connection). Try the CSV download from your bank instead.'); }
     }
-    const doc = await FinImport.pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const lines = [];
+    const doc = await FinImport.pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; const lines = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p); const tc = await page.getTextContent(); const rows = [];
       tc.items.forEach(it => { if (!it.str || !it.str.trim()) return; const y = Math.round(it.transform[5]); const x = it.transform[4]; let row = rows.find(r => Math.abs(r.y - y) <= 3); if (!row) rows.push(row = { y, parts: [] }); row.parts.push({ x, s: it.str }); });

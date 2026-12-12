@@ -1,6 +1,6 @@
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
       const check = () => reg.update().catch(() => {});
       document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
       setInterval(check, 30 * 60 * 1000);

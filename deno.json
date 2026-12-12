@@ -1,0 +1,6 @@
+{
+  "compilerOptions": { "strict": true },
+  "fmt": { "lineWidth": 120, "singleQuote": true, "include": ["server/", "tests/server/"] },
+  "lint": { "include": ["server/", "tests/server/"] },
+  "nodeModulesDir": "none"
+}
