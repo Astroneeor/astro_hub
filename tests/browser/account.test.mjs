@@ -135,3 +135,19 @@ test('after expiring mid-use, signing in again still includes the bot check', as
   assert.equal((await sent).postDataJSON().gotrue_meta_security?.captcha_token, 'person-ok');
   await ctx.close();
 });
+
+test('a renewal that answers late can’t undo a sign-out or replace a newer sign-in', async () => {
+  const who = await app.account(); const { ctx, page } = await fresh(); await signIn(page, app, who); await page.waitForFunction(() => !Supa.busy && !Store.dirty.size);
+  for (const later of [null, { userId: 'someone-else', email: 'x@station.test', access: 'a', refresh: 'b', exp: 9e15 }]) {
+    const before = await page.evaluate(() => localStorage.getItem('station.session'));
+    let go; const held = new Promise((ok) => { go = ok; });
+    await page.route('**/auth/v1/token?**', async (r) => { const res = await r.fetch(); await held; await r.fulfill({ response: res }); });
+    const asked = page.waitForRequest(/grant_type=refresh_token/);
+    const done = page.evaluate(() => Account.token(true).then(() => 'ok', () => 'refused')); await asked;
+    await page.evaluate((s) => { if (s) localStorage.setItem('station.session', JSON.stringify(s)); else localStorage.removeItem('station.session'); }, later);
+    go(); assert.equal(await done, 'refused');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('station.session'))), later);
+    await page.unroute('**/auth/v1/token?**'); await page.evaluate((s) => localStorage.setItem('station.session', s), before);
+  }
+  await ctx.close();
+});

@@ -53,7 +53,13 @@ const Account = (() => {
     const renew = async () => {
       const s = session(); if (!s) throw fail('You’re signed out.', { signedOut: true });
       mine(s); if (usable(s) || s.refresh !== first.refresh) return s.access; // another tab already renewed it
-      try { return keep(await call('token?grant_type=refresh_token', { body: { refresh_token: s.refresh } })).access; }
+      try {
+        const got = await call('token?grant_type=refresh_token', { body: { refresh_token: s.refresh } });
+        const now = session(); // someone may have signed out, or in, while this was on its way
+        if (!now) throw fail('You’re signed out.', { signedOut: true, status: 0 });
+        if (now.refresh !== s.refresh) { mine(now); throw fail('The sign-in changed. Try again.', { status: 0 }); }
+        return keep(got).access;
+      }
       catch (e) {
         if (e.offline || !e.status || e.status >= 500 || e.status === 429) throw e;
         const now = session(); if (now && now.refresh !== s.refresh) return mine(now).access;
