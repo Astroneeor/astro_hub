@@ -68,6 +68,18 @@ for (const theme of THEMES) for (const width of WIDTHS) describe(`${theme} at ${
   });
 });
 
+test('locked: the text colours and highlights a person can pick in notes still differ from each other', async () => {
+  const page = await openApp(browser, app.url, { theme: 'locked', width: 1280 });
+  for (const kind of ['tc', 'hl']) {
+    const looks = await page.evaluate((k) => [null, 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'].map((c) => {
+      const n = document.createElement('span'); n.textContent = 'word'; if (c) n.className = `${k}-${c}`; const be = document.createElement('div'); be.className = 'be'; be.append(n); document.querySelector('#content').append(be);
+      const s = getComputedStyle(n); const look = [s.color, s.backgroundColor, s.fontWeight, s.textDecorationLine, s.textDecorationStyle, s.textDecorationThickness, s.borderTop, s.borderBottom, s.outline, s.backgroundImage, s.boxShadow].join(' '); be.remove(); return look;
+    }), kind);
+    assert.equal(new Set(looks).size, looks.length, looks.join('\n'));
+  }
+  await page.context().close();
+});
+
 describe('theme switch', () => {
   const state = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem('station.theme'), synced: (Store.single('settings') || {}).theme,
     bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content), scheme: document.querySelector('meta[name="color-scheme"]').content, bg: getComputedStyle(document.body).backgroundColor }));
