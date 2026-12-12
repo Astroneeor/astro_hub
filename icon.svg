@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#6f8f73"/><text x="32" y="44" text-anchor="middle" font-family="Georgia,serif" font-size="36" fill="#fffefb">S</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#050505"/>
+  <g fill="none" stroke="#ededea" stroke-linecap="butt">
+    <!-- a station on a line: the faint full orbit, a heavy arc of it, and the stop in the middle -->
+    <circle cx="256" cy="256" r="140" stroke-opacity=".2" stroke-width="4"/>
+    <circle cx="256" cy="256" r="140" stroke-width="26" stroke-dasharray="543.6 880" transform="rotate(-90 256 256)"/>
+    <path d="M256 80V176M256 336V432" stroke-width="26"/>
+  </g>
+  <rect x="216" y="216" width="80" height="80" fill="#ededea"/>
+</svg>

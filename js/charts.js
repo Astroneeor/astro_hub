@@ -7,6 +7,16 @@
 const Charts = (() => {
   const specs = new Map(); let n = 0;
   const SERIES = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
+  /* Locked In has no hue, so each colour token also has a fill pattern (and lines a dash). The class names the token. */
+  const mark = c => { const m = /--(c[1-6]|c-other|line-strong)\b/.exec(c || ''); return m ? 'pt-' + m[1] : ''; };
+  (function patterns() {
+    const lines = (id, rot, w, gap) => `<pattern id="pt-${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${rot})"><rect width="${w}" height="${gap}" style="fill:var(--${id})"/></pattern>`;
+    const defs = lines('c2', 45, 2.4, 5) + lines('c4', -45, 2.4, 5) + lines('c6', 90, 1.6, 4) + lines('c-other', 45, 1, 6)
+      + '<pattern id="pt-c3" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.5" style="fill:var(--c3)"/></pattern>'
+      + '<pattern id="pt-c5" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="1.6" style="fill:var(--c5)"/><rect width="1.6" height="6" style="fill:var(--c5)"/></pattern>';
+    const css = ['c2', 'c3', 'c4', 'c5', 'c6', 'c-other'].map(k => `html[data-theme="locked"] :is(.bar,path.arc).pt-${k}{fill:url(#pt-${k})!important}`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><style>${css}</style><defs>${defs}</defs></svg>`);
+  })();
   const escT = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtNum = v => v == null || isNaN(v) ? '—' : (Math.abs(v) >= 10000 ? (v / 1000).toFixed(v >= 100000 ? 0 : 1) + 'K' : (Math.round(v * 10) / 10).toLocaleString());
   function niceMax(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; const nm = m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10; return nm * p; }
@@ -21,7 +31,7 @@ const Charts = (() => {
   function figure(kind, spec, opts = {}) {
     const id = 'ch' + (++n); spec.kind = kind; specs.set(id, spec);
     const table = spec.table ? `<details class="chart-table"><summary>Show as table</summary><div class="table-wrap"><table class="table"><thead><tr>${spec.table.head.map(h => `<th${h.r ? ' class="r"' : ''}>${escT(h.t || h)}</th>`).join('')}</tr></thead><tbody>${spec.table.rows.map(r => `<tr>${r.map((c, i) => `<td${spec.table.head[i] && spec.table.head[i].r ? ' class="r"' : ''}>${escT(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
-    const legend = spec.legend !== false && spec.series && spec.series.length > 1 ? `<div class="chart-legend">${spec.series.map((s, i) => `<span class="lg"><i class="${kind === 'line' ? 'lk-line' : 'lk-box'}" style="background:${s.color || SERIES[i]}"></i>${escT(s.name)}</span>`).join('')}</div>` : '';
+    const legend = spec.legend !== false && spec.series && spec.series.length > 1 ? `<div class="chart-legend">${spec.series.map((s, i) => `<span class="lg"><i class="${kind === 'line' ? 'lk-line' : 'lk-box'} ${mark(s.color || SERIES[i])}" style="background:${s.color || SERIES[i]}"></i>${escT(s.name)}</span>`).join('')}</div>` : '';
     return `<figure class="chart-fig">${opts.title ? `<figcaption class="chart-cap">${escT(opts.title)}${opts.sub ? `<span>${escT(opts.sub)}</span>` : ''}</figcaption>` : ''}${legend}<div class="chart" data-cid="${id}" style="height:${spec.height || 200}px" role="img" aria-label="${escT(spec.label || opts.title || 'Chart')}" tabindex="0"></div>${table}</figure>`;
   }
 
@@ -46,10 +56,10 @@ const Charts = (() => {
       const flush = () => { if (run.length > 1 && sp.area !== false && sp.series.length === 1) area += `M${run[0][0]},${Y(Math.max(yMin, 0))}L${run.map(p => p.join(',')).join('L')}L${run[run.length - 1][0]},${Y(Math.max(yMin, 0))}Z`; run = []; };
       s.values.forEach((v, i) => { if (v == null) { flush(); return; } const p = [X(i), Y(v)]; d += (run.length ? 'L' : 'M') + p.join(','); run.push(p); }); flush();
       if (area) g += `<path class="area" d="${area}" style="fill:${color}"/>`;
-      g += `<path class="ln${s.faint ? ' faint' : ''}" d="${d}" style="stroke:${color}"/>`;
-      const pts = s.values.map((v, i) => v == null ? '' : (sp.points || s.points || s.values.filter(x => x != null).length <= 1 || (i === s.values.length - 1 || s.values[i + 1] == null) && (i === 0 || s.values[i - 1] == null)) ? `<circle class="pt" cx="${X(i)}" cy="${Y(v)}" r="${s.faint ? 3 : 4}" style="fill:${color}"/>` : '').join('');
+      g += `<path class="ln${s.faint ? ' faint' : ''} ${mark(color)}" d="${d}" style="stroke:${color}"/>`;
+      const pts = s.values.map((v, i) => v == null ? '' : (sp.points || s.points || s.values.filter(x => x != null).length <= 1 || (i === s.values.length - 1 || s.values[i + 1] == null) && (i === 0 || s.values[i - 1] == null)) ? `<circle class="pt ${mark(color)}" cx="${X(i)}" cy="${Y(v)}" r="${s.faint ? 3 : 4}" style="fill:${color}"/>` : '').join('');
       g += pts;
-      if (sp.endLabel !== false && !s.faint) { let li = -1; for (let i = s.values.length - 1; i >= 0; i--) if (s.values[i] != null) { li = i; break; } if (li >= 0) g += `<circle class="pt end" cx="${X(li)}" cy="${Y(s.values[li])}" r="4" style="fill:${color}"/>`; }
+      if (sp.endLabel !== false && !s.faint) { let li = -1; for (let i = s.values.length - 1; i >= 0; i--) if (s.values[i] != null) { li = i; break; } if (li >= 0) g += `<circle class="pt end ${mark(color)}" cx="${X(li)}" cy="${Y(s.values[li])}" r="4" style="fill:${color}"/>`; }
     });
     g += `<line class="xh" x1="0" x2="0" y1="${padT}" y2="${padT + ih}" visibility="hidden"/><g class="xh-dots"></g><rect class="hit" x="${padL}" y="0" width="${iw}" height="${H}"/>`;
     el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
@@ -77,13 +87,13 @@ const Charts = (() => {
     let g = `<g class="grid">${tk.map(t => `<line x1="${padL}" x2="${W - padR}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${padL - 6}" y="${Y(t) + 4}" text-anchor="end">${escT(yf(t))}</text>`).join('')}</g>`;
     const every = Math.max(1, Math.ceil(N / Math.max(2, Math.floor(iw / 44))));
     g += `<g class="xl">${cats.map((c, i) => i % every === 0 ? `<text x="${padL + band * i + band / 2}" y="${H - 6}" text-anchor="middle">${escT(sp.xLabel ? sp.xLabel(c, i) : c)}</text>` : '').join('')}</g>`;
-    const r = 4;
+    const r = 2;
     cats.forEach((c, i) => {
       const cx = padL + band * i + band / 2; let x0 = cx - groupW / 2;
       if (sp.stacked) {
         let base = 0; const segs = sp.series.map((s, si) => ({ v: s.values[i] || 0, si })).filter(s => s.v > 0); const last = segs.length - 1;
-        segs.forEach((sg, k) => { const y1 = Y(base + sg.v), y0 = Y(base); const h = Math.max(0, y0 - y1 - (k > 0 ? 2 : 0)); const yTop = y1; g += rectPath(x0, yTop, barW, k > 0 ? h : y0 - y1, k === last ? r : 0, sp.series[sg.si].color || SERIES[sg.si], sp.series[sg.si].cls); base += sg.v; });
-      } else sp.series.forEach((s, si) => { const v = s.values[i] || 0; if (v > 0) g += rectPath(x0 + si * (barW + 2), Y(v), barW, Y(0) - Y(v), r, s.color || SERIES[si], s.cls); });
+        segs.forEach((sg, k) => { const y1 = Y(base + sg.v), y0 = Y(base); const h = Math.max(0, y0 - y1 - (k > 0 ? 2 : 0)); const yTop = y1; g += rectPath(x0, yTop, barW, k > 0 ? h : y0 - y1, k === last ? r : 0, sp.series[sg.si].color || SERIES[sg.si], `${sp.series[sg.si].cls || ''} ${mark(sp.series[sg.si].color || SERIES[sg.si])}`); base += sg.v; });
+      } else sp.series.forEach((s, si) => { const v = s.values[i] || 0; if (v > 0) g += rectPath(x0 + si * (barW + 2), Y(v), barW, Y(0) - Y(v), r, s.color || SERIES[si], `${s.cls || ''} ${sp.series.length > 1 ? mark(s.color || SERIES[si]) : ''}`); });
       g += `<rect class="hitb" data-i="${i}" x="${padL + band * i}" y="0" width="${band}" height="${H}"/>`;
     });
     g += `<line class="base" x1="${padL}" x2="${W - padR}" y1="${Y(0)}" y2="${Y(0)}"/>`;
@@ -102,10 +112,10 @@ const Charts = (() => {
       if (frac >= 0.9999) return `<circle class="arc" data-i="${i}" tabindex="0" cx="${R}" cy="${R}" r="${R - rw / 2}" style="fill:none;stroke:${it.color};stroke-width:${rw}px"/>`;
       const p = (rad, ang) => [R + rad * Math.cos(ang), R + rad * Math.sin(ang)]; const large = a1 - a0 > Math.PI ? 1 : 0;
       const [x0, y0] = p(R, a0), [x1, y1] = p(R, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
-      return `<path class="arc" data-i="${i}" tabindex="0" d="M${x0},${y0}A${R},${R} 0 ${large},1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large},0 ${x3},${y3}Z" style="fill:${it.color}"/>`;
+      return `<path class="arc ${items.length > 1 ? mark(it.color) : ''}" data-i="${i}" tabindex="0" d="M${x0},${y0}A${R},${R} 0 ${large},1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large},0 ${x3},${y3}Z" style="fill:${it.color}"/>`;
     }).join('');
     specs.set(id, { kind: 'donut', items, total, fmt, label: opts.label });
-    const legend = `<ol class="dn-list">${items.map((it, i) => `<li data-i="${i}"><i style="background:${it.color}"></i><span class="dn-l">${escT(it.label)}</span><span class="dn-v">${escT(fmt(it.value))}</span><span class="dn-p">${total ? Math.round(it.value / total * 100) : 0}%</span></li>`).join('')}</ol>`;
+    const legend = `<ol class="dn-list">${items.map((it, i) => `<li data-i="${i}"><i class="${items.length > 1 ? mark(it.color) : ''}" style="background:${it.color}"></i><span class="dn-l">${escT(it.label)}</span><span class="dn-v">${escT(fmt(it.value))}</span><span class="dn-p">${total ? Math.round(it.value / total * 100) : 0}%</span></li>`).join('')}</ol>`;
     return `<div class="donut" data-did="${id}"><div class="dn-svg" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${escT(opts.label || 'Breakdown')}">${paths}</svg><div class="dn-c"><b>${escT(opts.centerValue != null ? opts.centerValue : fmt(total))}</b><span>${escT(opts.centerLabel || 'Total')}</span></div></div>${legend}</div>`;
   }
 
@@ -121,7 +131,7 @@ const Charts = (() => {
     const minCols = Math.ceil(26 / (cell + gapc));
     if (opts.months !== false) marks.forEach(([w, m], k) => { const next = marks[k + 1]; if (next && next[0] - w < minCols) return; if (weeks - w < minCols && k > 0) return; g += `<text x="${18 + w * (cell + gapc)}" y="10" class="hm-m">${MON[m]}</text>`; });
     ['M', '', 'W', '', 'F', '', ''].forEach((t, r) => { if (t) g += `<text x="0" y="${top + r * (cell + gapc) + cell - 2}" class="hm-d">${t}</text>`; });
-    days.forEach((d, k) => { const w = Math.floor(k / 7), r = k % 7; if (!d) return; g += `<rect class="hm ${d.cls || ''}" data-i="${k}" x="${18 + w * (cell + gapc)}" y="${top + r * (cell + gapc)}" width="${cell}" height="${cell}" rx="3" ${d.fill ? `style="fill:${d.fill}"` : ''}/>`; });
+    days.forEach((d, k) => { const w = Math.floor(k / 7), r = k % 7; if (!d) return; g += `<rect class="hm ${d.cls || ''}" data-i="${k}" x="${18 + w * (cell + gapc)}" y="${top + r * (cell + gapc)}" width="${cell}" height="${cell}" ${d.fill ? `style="fill:${d.fill}"` : ''}/>`; });
     specs.set(id, { kind: 'heat', days });
     return `<div class="heat" data-hid="${id}"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escT(opts.label || 'Calendar')}">${g}</svg></div>`;
   }
@@ -149,7 +159,7 @@ const Charts = (() => {
     show(x, y, title, rows) {
       const el = this.ensure(); el.textContent = '';
       if (title) { const t = document.createElement('div'); t.className = 'tt-h'; t.textContent = title; el.appendChild(t); }
-      rows.forEach(r => { const row = document.createElement('div'); row.className = 'tt-r'; const k = document.createElement('i'); k.className = r.line ? 'tt-line' : 'tt-box'; k.style.background = r.color || 'var(--accent)'; const v = document.createElement('b'); v.textContent = r.value; const l = document.createElement('span'); l.textContent = r.label || ''; row.append(k, v, l); el.appendChild(row); });
+      rows.forEach(r => { const row = document.createElement('div'); row.className = 'tt-r'; const k = document.createElement('i'); k.className = `${r.line ? 'tt-line' : 'tt-box'} ${rows.length > 1 || r.mark ? mark(r.color) : ''}`; k.style.background = r.color || 'var(--accent)'; const v = document.createElement('b'); v.textContent = r.value; const l = document.createElement('span'); l.textContent = r.label || ''; row.append(k, v, l); el.appendChild(row); });
       el.hidden = false; const w = el.offsetWidth, h = el.offsetHeight; const vw = window.innerWidth;
       let left = x + 12; if (left + w > vw - 8) left = x - w - 12; left = Math.max(8, left); let top = y - h - 10; if (top < 8) top = y + 16;
       el.style.left = left + 'px'; el.style.top = top + 'px';
@@ -187,7 +197,7 @@ const Charts = (() => {
   function barTip(el, s, i, x, y) { const rows = s.series.map((ser, si) => ({ color: ser.color || SERIES[si], value: (s.tipFmt || s.yFmt || fmtNum)(ser.values[i] || 0), label: ser.name })).filter((r, si) => s.tipAll || s.series[si].values[i]); Tip.show(x, y, s.xTip ? s.xTip(s.x[i], i) : (s.xLabel ? s.xLabel(s.x[i], i) : s.x[i]), rows.length ? rows : [{ value: '0', label: '' }]); }
   function bindDonut(el) {
     const sp = specs.get(el.dataset.did); if (!sp) return;
-    const tip = (i, x, y) => { const it = sp.items[i]; if (!it) return; el.querySelectorAll('.arc').forEach(a => a.classList.toggle('dim', +a.dataset.i !== i)); el.querySelectorAll('.dn-list li').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); Tip.show(x, y, it.label, [{ color: it.color, value: sp.fmt(it.value), label: `${sp.total ? Math.round(it.value / sp.total * 100) : 0}% of total` }]); };
+    const tip = (i, x, y) => { const it = sp.items[i]; if (!it) return; el.querySelectorAll('.arc').forEach(a => a.classList.toggle('dim', +a.dataset.i !== i)); el.querySelectorAll('.dn-list li').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); Tip.show(x, y, it.label, [{ color: it.color, mark: sp.items.length > 1, value: sp.fmt(it.value), label: `${sp.total ? Math.round(it.value / sp.total * 100) : 0}% of total` }]); };
     const clear = () => { el.querySelectorAll('.arc').forEach(a => a.classList.remove('dim')); el.querySelectorAll('.dn-list li').forEach(li => li.classList.remove('on')); Tip.hide(); };
     el.addEventListener('pointermove', e => { const a = e.target.closest('.arc, .dn-list li'); if (!a) return clear(); tip(+a.dataset.i, e.clientX, e.clientY); });
     el.addEventListener('pointerleave', clear);
@@ -205,7 +215,7 @@ const Charts = (() => {
   window.addEventListener('scroll', () => Tip.hide(), { passive: true, capture: true });
 
   return {
-    SERIES,
+    SERIES, mark,
     line(spec, opts) { return figure('line', spec, opts); },
     bars(spec, opts) { return figure('bars', spec, opts); },
     donut, heatmap, spark, ring, segbar, hydrate, tip: Tip, fmtNum,

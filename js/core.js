@@ -154,7 +154,7 @@ const Store = {
     delete rec.deleted;
     this.col(c).set(rec.id, rec);
     this.dirty.add(this.key(c, rec.id)); this._persist(rec);
-    if (!opts.silent) { Sync.schedule(); SaveStatus.saving(); bump(); }
+    Sync.schedule(); if (!opts.silent) { SaveStatus.saving(); bump(); } // silent: no redraw, but still sent
     this.listeners.forEach(fn => { try { fn(c, rec); } catch (e) {} });
     return rec;
   },
@@ -163,7 +163,7 @@ const Store = {
     const r = this.raw(c, id); if (!r) return null;
     const dead = Object.assign({}, r, { deleted: true, updatedAt: this._now(r) });
     this.col(c).set(id, dead); this.dirty.add(this.key(c, id)); this._persist(dead);
-    if (!opts.silent) { Sync.schedule(); SaveStatus.saving(); bump(); }
+    Sync.schedule(); if (!opts.silent) { SaveStatus.saving(); bump(); } // silent: no redraw, but still sent
     this.listeners.forEach(fn => { try { fn(c, dead); } catch (e) {} });
     return r;
   },
@@ -174,7 +174,7 @@ const Store = {
 
 const Settings = {
   cache: null,
-  defaults() { return { name: 'Saahim', tz: 'America/Edmonton', theme: 'system', hidden: [], pinned: [], dashboard: ['today', 'week', 'capture', 'areas'], categories: null, salahTracking: false, demoSeeded: false, writingFont: 'sans', gymUnit: 'kg', extCals: [], calFeed: null }; },
+  defaults() { return { name: 'Saahim', tz: 'America/Edmonton', hidden: [], pinned: [], dashboard: ['today', 'week', 'capture', 'areas'], categories: null, salahTracking: false, demoSeeded: false, writingFont: 'sans', gymUnit: 'kg', extCals: [], calFeed: null }; },
   get() { const s = Store.single('settings'); return Object.assign(this.defaults(), s); },
   set(fields) { Store.setSingle('settings', Object.assign({}, Store.single('settings'), fields)); },
 };
@@ -489,7 +489,7 @@ const App = {
     try { if (location.hash.slice(1) !== page) { if (history.pushState) history.pushState(null, '', '#' + page); else location.hash = page; } } catch (e) { try { location.hash = page; } catch (e2) {} }
   },
   init() {
-    this.started = true; this.renderShell(); this.applyTheme();
+    this.started = true; this.renderShell();
     window.addEventListener('hashchange', () => { const p = location.hash.slice(1) || 'home'; if (p !== this.route && Pages[p]) { this.route = p; this.params = {}; this.renderPage(); window.scrollTo({ top: 0 }); } });
     window.addEventListener('popstate', () => { const p = location.hash.slice(1) || 'home'; if (p !== this.route && Pages[p]) { this.route = p; this.params = {}; this.renderPage(); } });
     let start = this.startRoute || 'home'; try { if (location.hash.slice(1)) start = location.hash.slice(1); } catch (e) {}
@@ -586,8 +586,7 @@ const App = {
   renderNav() {
     const g = $('#navgroups'); if (!g) return;
     g.innerHTML = this.navGroups().map(gr => `<div class="nav-group">${gr.label ? `<div class="nav-label">${esc(gr.label)}${gr.projects ? `<button type="button" class="nav-add" data-act="projectNew" aria-label="New project" title="New project">${icon('plus')}</button>` : ''}</div>` : ''}${gr.items.map(p => { if (p && p.proj) { const x = p.proj; const cur = this.route === 'projects' && UI.get('projectOpen') === x.id; return `<button class="nav-item nav-proj" type="button" data-act="projectOpen" data-id="${x.id}" ${cur ? 'aria-current="page"' : ''} title="${esc(x.name)}"><span class="nav-dot" style="background:${Projects.color(x)}"></span><span>${esc(x.name)}</span></button>`; } const pg = Pages[p]; return `<button class="nav-item" type="button" data-act="nav" data-page="${p}" ${p === this.route ? 'aria-current="page"' : ''} title="${esc(pg.title)}">${icon(pg.icon)}<span>${esc(pg.title)}</span></button>`; }).join('')}</div>`).join('');
-    const theme = Settings.get().theme || 'system';
-    $('#themeSeg').innerHTML = ['light', 'dark', 'system'].map(t => `<button type="button" data-act="theme" data-theme="${t}" aria-pressed="${theme === t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+    $('#themeSeg').innerHTML = this.themeButtons();
     $$('.bottomnav [data-page]').forEach(b => { if (b.dataset.page === this.route) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   },
   renderPage() {
@@ -607,13 +606,20 @@ const App = {
     window.scrollTo({ top: y });
     SaveStatus.refresh();
   },
-  setTheme(t) { Settings.set({ theme: t }); try { localStorage.setItem('station.theme', t); } catch (e) {} this.applyTheme(); this.renderNav(); },
-  applyTheme() { const t = Settings.get().theme; if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); },
+  /* kept on this device, never synced; theme-init.js applies it before the first paint */
+  THEMES: { locked: { label: 'Locked In', bar: '#050505' }, mission: { label: 'Mission Control', bar: '#0a0e13' } },
+  theme() { const t = document.documentElement.getAttribute('data-theme'); return this.THEMES[t] ? t : 'locked'; },
+  themeButtons() { return Object.entries(this.THEMES).map(([id, t]) => `<button type="button" data-act="theme" data-theme="${id}" aria-pressed="${id === this.theme()}">${t.label}</button>`).join(''); },
+  setTheme(t) {
+    if (!this.THEMES[t]) t = 'locked';
+    try { localStorage.setItem('station.theme', t); } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t); const bar = $('meta[name="theme-color"]'); if (bar) bar.setAttribute('content', this.THEMES[t].bar);
+    $$('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+  },
   moreSheet() {
     const groups = this.navGroups();
-    const theme = Settings.get().theme || 'system';
-    const h = Modal.open({ title: 'Go to', html: `<div class="stack">${groups.map(g => `<div>${g.label ? `<div class="eyebrow mb">${esc(g.label)}</div>` : ''}<div class="area-cards">${g.items.map(p => p && p.proj ? `<button class="area-card" type="button" data-act="projectOpen" data-id="${p.proj.id}"><span class="ic" style="background:color-mix(in srgb,${Projects.color(p.proj)} 22%,var(--surface))"><span class="nav-dot" style="width:10px;height:10px;border-radius:50%;background:${Projects.color(p.proj)}"></span></span><span class="nm">${esc(p.proj.name)}</span></button>` : `<button class="area-card" type="button" data-act="nav" data-page="${p}"><span class="ic" style="background:var(--accent-soft);color:var(--accent-ink)">${icon(Pages[p].icon)}</span><span class="nm">${esc(Pages[p].title)}</span></button>`).join('')}</div></div>`).join('')}
-      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button><div class="segmented" role="group" aria-label="Theme">${['light', 'dark', 'system'].map(t => `<button type="button" data-act="theme" data-theme="${t}" aria-pressed="${theme === t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+    const h = Modal.open({ title: 'Go to', html: `<div class="stack">${groups.map(g => `<div>${g.label ? `<div class="eyebrow mb">${esc(g.label)}</div>` : ''}<div class="area-cards">${g.items.map(p => p && p.proj ? `<button class="area-card" type="button" data-act="projectOpen" data-id="${p.proj.id}"><span class="ic" style="background:var(--surface-3)"><span class="pj-dot" style="--pc:${Projects.color(p.proj)}"></span></span><span class="nm">${esc(p.proj.name)}</span></button>` : `<button class="area-card" type="button" data-act="nav" data-page="${p}"><span class="ic" style="background:var(--accent-soft);color:var(--accent-ink)">${icon(Pages[p].icon)}</span><span class="nm">${esc(Pages[p].title)}</span></button>`).join('')}</div></div>`).join('')}
+      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button><div class="segmented" role="group" aria-label="Theme">${this.themeButtons()}</div></div>
       <div class="status-line"><span class="dot"></span><span></span></div></div>` });
     SaveStatus.refresh();
     h.el.addEventListener('click', e => { if (e.target.closest('[data-act="nav"],[data-act="search"],[data-act="projectOpen"]')) setTimeout(() => h.close(), 0); });

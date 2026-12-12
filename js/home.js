@@ -43,12 +43,11 @@ function homeToday(today) {
 function homeSchedule(today) {
   const items = calendarItems(today, today).filter(it => it.kind !== 'due'); const allDay = items.filter(it => it.allDay && it.kind !== 'task'); const timed = items.filter(it => !it.allDay);
   const now = D.nowTime(); let nowShown = false;
-  const color = it => it.kind === 'ext' ? 'var(--c-other)' : it.kind === 'task' ? 'var(--info, var(--c3))' : it.kind === 'publish' ? 'var(--c5)' : 'var(--accent)';
   const row = it => { const end = it.endTime || D.toTime(D.mins(it.startTime) + 60); const past = end <= now; const live = !past && it.startTime <= now;
     let out = '';
     if (!nowShown && it.startTime > now) { nowShown = true; out += `<div class="tl-now"><span>Now · ${D.fmtTime(now)}</span></div>`; }
     if (live) nowShown = true;
-    return out + `<button class="tl-item ${past ? 'past' : ''} ${live ? 'live' : ''} ${it.done ? 'done' : ''}" type="button" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><span class="tl-time">${D.fmtTime(it.startTime)}</span><span class="tl-dot" style="--c:${color(it)}"></span><span class="tl-body"><b>${esc(it.title)}</b><small>${it.endTime ? 'until ' + D.fmtTime(it.endTime) + ' · ' : ''}${esc(it.kind === 'ext' ? it.calName : areaLabel(it.area) || (it.kind === 'task' ? 'Task' : 'Event'))}${live ? ' · now' : ''}</small></span></button>`; };
+    return out + `<button class="tl-item ${past ? 'past' : ''} ${live ? 'live' : ''} ${it.done ? 'done' : ''}" type="button" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><span class="tl-time">${D.fmtTime(it.startTime)}</span><span class="tl-dot kmk ${it.kind}"></span><span class="tl-body"><b>${esc(it.title)}</b><small>${it.endTime ? 'until ' + D.fmtTime(it.endTime) + ' · ' : ''}${esc(it.kind === 'ext' ? it.calName : areaLabel(it.area) || (it.kind === 'task' ? 'Task' : 'Event'))}${live ? ' · now' : ''}</small></span></button>`; };
   const timedHtml = timed.map(row).join('');
   return `<section class="card stack hcard">
     <div class="hc-head"><h2>${icon('calendar')} Schedule</h2><div class="row-nw"><button class="btn ghost sm" type="button" data-act="new" data-col="events" aria-label="Add event">${icon('plus')}</button><button class="btn ghost sm" type="button" data-act="nav" data-page="calendar">Calendar ${icon('chevron')}</button></div></div>
@@ -79,21 +78,20 @@ function homeWeek(today) {
   const items = calendarItems(ws, we); const byDate = {}; items.forEach(it => { (byDate[it.date] = byDate[it.date] || []).push(it); });
   const deadlines = Tasks.deadlines(today, D.add(today, 7)).slice(0, 4);
   const pick = UI.get('homeDay'); const sel = pick && pick >= ws && pick <= we ? pick : null;
-  const dotC = k => k === 'due' ? 'var(--danger)' : k === 'task' ? 'var(--c3)' : k === 'ext' ? 'var(--c-other)' : k === 'publish' ? 'var(--c5)' : 'var(--accent)';
   return `<section class="card stack hcard">
     <div class="hc-head"><h2>${icon('layers')} This week</h2><button class="btn ghost sm" type="button" data-act="nav" data-page="goals">Review ${icon('chevron')}</button></div>
     <input class="input inline sm" id="focus_home" data-bind="weeks|w${ws}|focus" value="${esc(w.focus || '')}" placeholder="This week's focus…" aria-label="Weekly focus">
-    <div class="wk" role="group" aria-label="Days this week">${D.range(ws, we).map(d => { const l = byDate[d] || []; const on = d === sel; return `<button type="button" class="wk-d ${d === today ? 'today' : ''} ${d < today ? 'past' : ''} ${on ? 'sel' : ''}" data-act="homeDay" data-date="${d}" aria-pressed="${on}" title="${esc(D.fmt(d, 'long'))}: ${plural(l.length, 'item')}"><span class="wk-n">${DAYS[D.dow(d)].slice(0, 1)}</span><span class="wk-num">${+d.slice(8)}</span><span class="wk-dots">${l.slice(0, 4).map(it => `<i style="background:${dotC(it.kind)}"></i>`).join('')}</span></button>`; }).join('')}</div>
-    ${sel ? homeDayPanel(sel, byDate[sel] || [], dotC) : ''}
+    <div class="wk" role="group" aria-label="Days this week">${D.range(ws, we).map(d => { const l = byDate[d] || []; const on = d === sel; return `<button type="button" class="wk-d ${d === today ? 'today' : ''} ${d < today ? 'past' : ''} ${on ? 'sel' : ''}" data-act="homeDay" data-date="${d}" aria-pressed="${on}" title="${esc(D.fmt(d, 'long'))}: ${plural(l.length, 'item')}"><span class="wk-n">${DAYS[D.dow(d)].slice(0, 1)}</span><span class="wk-num">${+d.slice(8)}</span><span class="wk-dots">${l.slice(0, 4).map(it => `<i class="kmk ${it.kind}"></i>`).join('')}</span></button>`; }).join('')}</div>
+    ${sel ? homeDayPanel(sel, byDate[sel] || []) : ''}
     ${deadlines.length ? `<div><div class="eyebrow mb-xs">Due soon</div><div class="stack-s">${deadlines.map(t => `<button type="button" class="due-row" data-act="edit" data-col="tasks" data-id="${t.id}"><span class="due-d ${t.dueDate === today ? 'now' : ''}">${esc(D.rel(t.dueDate))}</span><span class="truncate">${esc(t.title)}</span></button>`).join('')}</div></div>` : '<p class="small muted">No deadlines in the next 7 days.</p>'}
   </section>`;
 }
 /* Tap a day in "This week" to see what's on it, right inside the card */
-function homeDayPanel(d, list, dotC) {
+function homeDayPanel(d, list) {
   const when = it => it.kind === 'due' || (it.dueToo && !it.startTime) ? 'Due' : it.allDay || !it.startTime ? 'All day' : D.fmtTime(it.startTime);
   return `<div class="wk-panel">
     <div class="wk-ph"><b>${esc(D.fmt(d, 'long'))}</b><div class="row-nw"><button class="btn ghost sm" type="button" data-act="new" data-col="events" data-date="${d}" aria-label="Add an event on ${esc(D.fmt(d, 'long'))}">${icon('plus')} Event</button><button class="btn ghost sm" type="button" data-act="homeCal" data-date="${d}">Calendar ${icon('chevron')}</button></div></div>
-    ${list.length ? `<div class="wk-list">${list.map(it => `<button type="button" class="wk-it ${it.done ? 'done' : ''}" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><i style="background:${dotC(it.kind)}"></i><span class="wk-time">${when(it)}</span><span class="wk-title">${esc(it.kind === 'due' ? it.title.replace(/^Due:\s*/, '') : it.title)}${it.kind === 'ext' ? ` <small>${esc(it.calName)}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="small muted">Nothing planned.</p>'}
+    ${list.length ? `<div class="wk-list">${list.map(it => `<button type="button" class="wk-it ${it.done ? 'done' : ''}" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><i class="kmk ${it.kind}"></i><span class="wk-time">${when(it)}</span><span class="wk-title">${esc(it.kind === 'due' ? it.title.replace(/^Due:\s*/, '') : it.title)}${it.kind === 'ext' ? ` <small>${esc(it.calName)}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="small muted">Nothing planned.</p>'}
   </div>`;
 }
 function homeCapture() {
