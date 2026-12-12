@@ -1,18 +1,18 @@
 // The app as the real server sends it: libraries, fonts and offline use, under the real security policy.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, startStation, watchErrors } from './helpers.mjs';
+import { launch, startStation, signIn, watchErrors } from './helpers.mjs';
 import { docx, xlsx, pdf } from './fixtures.mjs';
 
-let browser, app;
-before(async () => { browser = await launch(); app = await startStation(); });
+let browser, app, who;
+before(async () => { browser = await launch(); app = await startStation(); who = await app.account(); });
 after(async () => { await browser?.close(); await app?.close(); });
 
 async function open() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage(); const errors = watchErrors(page); const outside = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(app.url)) outside.push(r.url()); });
-  await page.goto(app.url); await page.waitForSelector('#content > *');
+  await signIn(page, app, who);
   return { ctx, page, errors, outside };
 }
 const addFile = (page, name, type, buf) => page.evaluate(async ([n, t, b]) => {

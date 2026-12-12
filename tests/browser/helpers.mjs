@@ -3,6 +3,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import net from 'node:net';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 export const ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -37,25 +40,59 @@ export async function serveDir(dir) {
   return { url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((ok) => server.close(ok)) };
 }
 
-/** The real Deno server in a throwaway container, on a random local port. Extra env goes in `env`. */
-export async function startStation({ env = {}, network } = {}) {
-  const { execFileSync } = await import('node:child_process');
-  const { randomBytes } = await import('node:crypto');
-  const name = `station-test-${randomBytes(5).toString('hex')}-app`;
-  const vars = { AUTH_URL: 'http://auth.invalid', REST_URL: 'http://rest.invalid', STORAGE_URL: 'http://storage.invalid',
-    PUBLIC_URL: 'http://localhost', STATION_MASTER_KEY_1: randomBytes(32).toString('base64'), ...env };
-  execFileSync('docker', ['run', '-d', '--rm', '--name', name, ...(network ? ['--network', network] : []), '-p', '127.0.0.1::8080',
-    ...Object.entries(vars).flatMap(([k, v]) => ['-e', `${k}=${v}`]), '-v', `${ROOT}:/app:ro`, '-w', '/app', 'denoland/deno:alpine-2.9.9',
-    'run', '--no-prompt', '--allow-read=/app', '--allow-env', '--allow-net', 'server/main.ts'], { stdio: 'pipe' });
-  const close = async () => { try { execFileSync('docker', ['rm', '-f', name], { stdio: 'ignore' }); } catch { /* already gone */ } };
-  const port = execFileSync('docker', ['port', name, '8080']).toString().trim().split(':').pop();
-  const url = `http://localhost:${port}`;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(url + '/healthz')).ok) return { url, name, close }; } catch { /* starting */ }
-    await new Promise((ok) => setTimeout(ok, 100));
-  }
-  const logs = execFileSync('docker', ['logs', name]).toString(); await close();
-  throw new Error('Station did not start: ' + logs);
+const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts }).toString();
+const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+
+/**
+ * The real Station server in a throwaway container on a local port, with a throwaway Supabase and mailbox behind it
+ * (scripts/test-stack.sh). `close()` removes everything.
+ */
+export async function startStation({ env = {}, stackEnv = {} } = {}) {
+  const name = 'station-test-' + randomBytes(5).toString('hex'), port = await freePort(), url = `http://localhost:${port}`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'station-')), envFile = path.join(dir, 'env'), stack = path.join(ROOT, 'scripts/test-stack.sh');
+  const close = async () => { try { sh(stack, ['down', name]); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+  try {
+    sh(stack, ['up', name, envFile], { env: { ...process.env, PUBLIC_URL: url, PUBLISH_MAIL: '1', ...stackEnv } });
+    const vars = { PUBLIC_URL: url, STATION_MASTER_KEY_1: randomBytes(32).toString('base64'), ...env };
+    sh('docker', ['run', '-d', '--name', `${name}-app`, '--network', name, '-p', `127.0.0.1:${port}:8080`, '--env-file', envFile,
+      ...Object.entries(vars).flatMap(([k, v]) => ['-e', `${k}=${v}`]), '-v', `${ROOT}:/app:ro`, '-w', '/app', 'denoland/deno:alpine-2.9.9',
+      'run', '--no-prompt', '--allow-read=/app', '--allow-env', '--allow-net', 'server/main.ts']);
+    for (let i = 0; ; i++) {
+      try { if ((await fetch(url + '/healthz')).ok) break; } catch { /* starting */ }
+      if (i > 100) throw new Error('Station did not start: ' + sh('docker', ['logs', `${name}-app`]));
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    const mailUrl = 'http://127.0.0.1:' + sh('docker', ['port', `${name}-mail`, '8025']).trim().split('\n')[0].split(':').pop();
+    const sql = (q) => sh('docker', ['exec', `${name}-db`, 'psql', '-U', 'postgres', '-d', 'postgres', '-XqtA', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
+    const docker = (...a) => sh('docker', a);
+    /** The newest 6-digit code sent to an address, waiting for it to arrive. `n` = how many emails to expect. */
+    const code = async (email, n = 1) => {
+      for (let i = 0; i < 100; i++) {
+        const r = await (await fetch(`${mailUrl}/api/v1/search?query=${encodeURIComponent('to:' + email)}`)).json();
+        if (r.messages.length >= n) {
+          const m = await (await fetch(`${mailUrl}/api/v1/message/${r.messages[0].ID}`)).json();
+          return { code: /\b(\d{6})\b/.exec(m.Text)[1], text: m.Text };
+        }
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      throw new Error('no email for ' + email);
+    };
+    /** A confirmed account, made without the screens. */
+    const account = async (email = `u${randomBytes(4).toString('hex')}@station.test`, password = 'correct horse 1') => {
+      const post = (p, body, token) => fetch(`${url}/auth/v1/${p}`, { method: token ? 'PUT' : 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) });
+      const up = await post('signup', { email, password }); if (!up.ok) throw new Error('signup ' + await up.text());
+      const v = await post('verify', { type: 'signup', email, token: (await code(email)).code }); if (!v.ok) throw new Error('verify ' + await v.text());
+      const s = await v.json(); const p = await post('user', { password }, s.access_token); if (!p.ok) throw new Error('password ' + await p.text());
+      return { email, password, id: s.user.id };
+    };
+    return { url, name, sql, docker, code, account, close };
+  } catch (e) { await close(); throw e; }
+}
+
+/** Signs in through the real screen and waits for the app. */
+export async function signIn(page, app, who) {
+  await page.goto(app.url); await page.fill('#acEmail', who.email); await page.fill('#acPass', who.password);
+  await page.click('#acGo'); await page.waitForSelector('#content > *');
 }
 
 /** Collects anything that should never show up in the console. */

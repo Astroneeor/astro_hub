@@ -62,6 +62,7 @@ function migrate() {
   }
 }
 (async function boot() {
+  if (!await Account.start()) return;
   try { await Store.load(); } catch (e) { console.error(e); }
   try { seedData(); } catch (e) { console.error('seed', e); }
   try { migrate(); } catch (e) { console.error('migrate', e); }

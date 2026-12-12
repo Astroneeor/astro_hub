@@ -1,4 +1,5 @@
 import { handleApi } from './api.ts';
+import { handleAuth } from './auth_proxy.ts';
 import { type Config, loadConfig } from './config.ts';
 import { loadStatic } from './static.ts';
 
@@ -43,6 +44,7 @@ export async function createHandler(cfg: Config, root: string): Promise<(req: Re
     if (pathname === '/healthz') return new Response('ok');
     if (pathname === '/config.json') return Response.json(publicConfig, { headers: { 'cache-control': 'no-store' } });
     if (pathname.startsWith('/api/')) return await handleApi(req, cfg);
+    if (pathname.startsWith('/auth/')) return await handleAuth(req, cfg);
     return await files.serve(req);
   }
 
