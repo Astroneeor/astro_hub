@@ -24,7 +24,12 @@ Deno.test('serves the app files with types and no-cache', async () => {
     const r = await get(path);
     assert.equal(r.status, 200, path);
     assert.equal(r.headers.get('content-type'), type, path);
-    assert.equal(r.headers.get('cache-control'), 'no-cache', path);
+    assert.equal(
+      r.headers.get('cache-control'),
+      /^\/(index\.html)?$/.test(path) ? 'no-cache, no-transform' : 'no-cache',
+      path,
+    );
+    assert.equal(r.headers.get('cloudflare-cdn-cache-control'), 'no-store', path);
     assert.ok((await r.arrayBuffer()).byteLength > 0);
   }
 });

@@ -83,7 +83,14 @@ export async function loadStatic(root: string): Promise<Static> {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
       }
-      const headers = { 'content-type': asset.type, 'cache-control': 'no-cache', etag: asset.etag };
+      const headers = {
+        'content-type': asset.type,
+        // no-transform keeps Cloudflare from adding its own script to the page. Elsewhere it would turn off compression.
+        'cache-control': path === '/index.html' ? 'no-cache, no-transform' : 'no-cache',
+        // Without this Cloudflare tells browsers to keep scripts for hours, and an update arrives half old, half new.
+        'cloudflare-cdn-cache-control': 'no-store',
+        etag: asset.etag,
+      };
       const known = req.headers.get('if-none-match')?.split(',').map((t) => t.trim().replace(/^W\//, ''));
       if (known?.includes(asset.etag)) return new Response(null, { status: 304, headers });
       return new Response(req.method === 'HEAD' ? null : asset.body, { headers });
