@@ -166,6 +166,10 @@ const Account = (() => {
   };
   SCREENS.wait = { title: 'Getting your data…', html: () => '<p class="small muted">This happens the first time you sign in on a device.</p>', links: () => '', async submit() {} };
   SCREENS.retry = { title: 'Couldn’t get your data', go: 'Try again', html: () => '<p class="small muted">Nothing is lost. Station needs a connection the first time it opens on a device.</p>', links: () => '', async submit() { location.reload(); await new Promise(() => {}); } };
+  /* A new account's two questions. Nothing is saved until both are answered. */
+  let answers = null, answered = null;
+  SCREENS.name = { title: 'What should Station call you?', go: 'Continue', html: () => `<div class="field"><label for="acName">Name</label><input class="input" id="acName" autocomplete="given-name" maxlength="60"></div>`, links: () => '', async submit() { answers = { name: $('#acName').value.trim() }; show('addons'); } };
+  SCREENS.addons = { title: 'Add-ons', go: 'Open Station', html: () => `<p class="small muted">Optional parts that start off. You can change this any time in Settings.</p><div class="stack-s">${Addons.list.map(a => `<label class="check tall"><input type="checkbox" name="addon" value="${a.id}"><span>${esc(a.label)}<br><span class="small muted">${esc(a.desc)}</span></span></label>`).join('')}</div>`, links: () => link('name', 'Back'), async submit() { answers.addons = $$('#account [name="addon"]:checked').map(i => i.value); answered(answers); } };
   SCREENS.expired = Object.assign({}, SCREENS.signin, { title: 'Sign in again', intro: 'Your sign-in has expired. Anything you added on this device is still here.' });
   let proven = null; // the session from a correct code, not saved until a password is set
   async function setPassword(password) {
@@ -204,6 +208,7 @@ const Account = (() => {
 
   const api = {
     session, token, show,
+    setUp: () => new Promise(ok => { answered = ok; show('name'); }),
     hide() { const root = $('#account'); root.hidden = true; root.innerHTML = ''; document.body.classList.remove('signed-out'); },
     /* Forget who was signed in here, and tell the server if it can be reached. */
     async signOut() {

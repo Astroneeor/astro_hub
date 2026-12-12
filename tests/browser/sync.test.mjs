@@ -1,7 +1,7 @@
 // The browser is a cache: what one device saves reaches the others, and nothing is lost or left behind.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, startStation, signIn, watchErrors } from './helpers.mjs';
+import { launch, startStation, signIn, setUp, watchErrors } from './helpers.mjs';
 
 let browser, app;
 before(async () => { browser = await launch(); app = await startStation(); });
@@ -148,7 +148,7 @@ test('someone else signing in is told about unsent changes, sees none, and recei
   const old = await ctx.newPage(); await old.goto(app.url); await inApp(old); await settle(old); // A's app also open in a second tab
   await ctx.setOffline(true); await put(page, 'z1', 'secret-of-a'); await page.waitForTimeout(200); await ctx.setOffline(false); await expire(page);
   await page.waitForSelector('#account #acPass');
-  await page.fill('#acEmail', b.email); await page.fill('#acPass', b.password); await page.click('#acGo'); await inApp(page);
+  await page.fill('#acEmail', b.email); await page.fill('#acPass', b.password); await page.click('#acGo'); await setUp(page);
   await page.getByText('Another account has unsent changes on this device.').first().waitFor();
   assert.equal(await title(page, 'z1'), null); assert.ok(!(await page.content()).includes('secret-of-a'));
   await old.waitForFunction((id) => Account.session()?.userId === id && Store.ready, b.id); await settle(page); await settle(old);

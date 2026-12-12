@@ -186,7 +186,7 @@ html[data-theme="locked"] .pj-name:focus{outline-color:var(--focus)}
 /* Today is an outline, because a solid square means done. */
 html[data-theme="locked"] .wk-d.today{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text)}
 html[data-theme="locked"] .wk-d.today .wk-dots .kmk{background:var(--text)}
-html[data-theme="locked"] .wk-d.today .wk-dots .kmk:is(.task,.ext){background:transparent;border-color:var(--text)}
+html[data-theme="locked"] .wk-d.today .wk-dots .kmk.task{background:transparent;border-color:var(--text)}
 html[data-theme="locked"] .wk-d.sel{background:var(--surface-3)}
 html[data-theme="locked"] .tc-dh.today .tc-n{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text)}
 html[data-theme="locked"] .tc-b{border:1px solid var(--line-strong);border-left:3px solid var(--text)}

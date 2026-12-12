@@ -240,7 +240,7 @@ function finImpSummary() {
 function finImpReview() {
   const rows = finImp.rows; const dups = rows.filter(r => r.dup === 'yes').length; const guesses = rows.filter(r => r.guess && r.on).length;
   return `<div class="stack">
-    <div class="row-nw between wrap"><div class="small muted">${esc(finImp.name)} · ${plural(rows.length, 'line')} found${dups ? ` · ${dups} already in your Life Hub (unticked)` : ''}</div>
+    <div class="row-nw between wrap"><div class="small muted">${esc(finImp.name)} · ${plural(rows.length, 'line')} found${dups ? ` · ${dups} already in Station (unticked)` : ''}</div>
       <div class="row-nw"><label class="small muted" for="fiAcct">Account</label><select class="select sm" id="fiAcct" style="width:auto"><option value="">— not set —</option>${optList(accountNames(), finImp.account || '')}</select><button class="btn ghost sm" type="button" data-act="fiFlip" title="Use if spending shows up as income">${icon('refresh')} Flip in/out</button></div></div>
     <div id="fiSum">${finImpSummary()}</div>
     ${guesses ? `<div class="notice small">${plural(guesses, 'line')} couldn't be matched and ${guesses === 1 ? 'is' : 'are'} marked <span class="pill warn">check</span>. Pick the right category for each one.</div>` : ''}

@@ -3,7 +3,7 @@
    Today's checklist, a 75-square journey board, progress photos, and every rule editable. */
 'use strict';
 
-/* the classic 75 Hard list (used before the routine version) */
+/* the lists to start from: the classic rules, and a fuller morning and night routine */
 const H75_CLASSIC = [
   { id: 'diet', kind: 'check', label: 'Follow your diet', sub: 'No cheat meals, no alcohol' },
   { id: 'w1', kind: 'workout', label: 'Workout 1', sub: '45 minutes' },
@@ -12,26 +12,29 @@ const H75_CLASSIC = [
   { id: 'read', kind: 'pages', label: 'Read non-fiction', target: 10, sub: 'pages' },
   { id: 'photo', kind: 'photo', label: 'Progress photo' },
 ];
-const H75_GROUPS = [{ id: 'morning', name: 'Winter Morning Routine', time: '06:00' }, { id: 'night', name: 'Winter Night Routine', time: '21:00' }];
 const H75_ROUTINE = [
   ['morning', ['6:00am', 'Make Bed', 'Lymphatic Stretches', 'Fasted Weigh-In', 'Water', 'Walk 20 mins (dhikr)', 'Deep Tissue Stretch (10 mins)', '20 Push-Ups', '20 Pull-Ups', '20 Squats', 'Cold Shower', 'Tahajjud', 'Quran 10 mins', 'Read 30 mins', 'Fajr']],
   ['night', ['9:00pm', 'Stretch', 'Read 20 mins', 'Journal/Daily Reflection', 'Pray 2 Nafl', 'Quran (Mulk)', 'Skincare', 'Dua List', '10:00pm Sleep']],
 ];
-const H75_DEFAULT_TASKS = H75_ROUTINE.flatMap(([g, labels]) => labels.map((label, i) => ({ id: `${g[0]}${i + 1}`, kind: 'check', label, group: g })));
+const H75_TEMPLATES = {
+  classic: { label: 'Classic 75 Hard', desc: 'Diet, two workouts, water, reading and a photo', groups: [{ id: 'day', name: 'Every day', time: '' }], tasks: H75_CLASSIC.map(t => Object.assign({ group: 'day' }, t)) },
+  winter: { label: 'Winter morning & night routine', desc: '24 small steps, with prayer and Quran', groups: [{ id: 'morning', name: 'Winter Morning Routine', time: '06:00' }, { id: 'night', name: 'Winter Night Routine', time: '21:00' }], tasks: H75_ROUTINE.flatMap(([g, labels]) => labels.map((label, i) => ({ id: `${g[0]}${i + 1}`, kind: 'check', label, group: g }))) },
+};
 const H75 = {
   cfg() {
-    const s = Store.single('hard75'); const groups = Array.isArray(s.groups) && s.groups.length ? s.groups : JSON.parse(JSON.stringify(H75_GROUPS));
-    const tasks = (Array.isArray(s.tasks) && s.tasks.length ? s.tasks : JSON.parse(JSON.stringify(H75_DEFAULT_TASKS))).map(t => groups.some(g => g.id === t.group) ? t : Object.assign({}, t, { group: groups[0].id }));
+    const s = Store.single('hard75'); const groups = Array.isArray(s.groups) && s.groups.length ? s.groups : JSON.parse(JSON.stringify(H75_TEMPLATES.classic.groups));
+    const tasks = (Array.isArray(s.tasks) && s.tasks.length ? s.tasks : JSON.parse(JSON.stringify(H75_TEMPLATES.classic.tasks))).map(t => groups.some(g => g.id === t.group) ? t : Object.assign({}, t, { group: groups[0].id }));
     return { attempts: Array.isArray(s.attempts) ? s.attempts : [], groups, tasks, strict: s.strict !== false, length: s.length || 75, routine: s.routine || '' };
   },
   save(c) { Store.setSingle('hard75', { attempts: c.attempts, groups: c.groups, tasks: c.tasks, strict: c.strict, length: c.length, routine: c.routine || '' }); },
-  /* switch to the winter routine once, keeping past days scored on the tasks they had */
-  applyRoutine() {
-    const s = Store.single('hard75'); if (s.routine === 'winter-v1') return; const c = H75.cfg(); const today = D.today();
-    const started = c.attempts.some(a => a.start < today); const old = Array.isArray(s.tasks) && s.tasks.length ? s.tasks : H75_CLASSIC;
-    const keep = started ? old.filter(t => !t.from || t.from < today).map(t => Object.assign({}, t, { until: t.until && t.until < today ? t.until : today, group: t.group || 'morning' })) : [];
-    c.tasks = keep.concat(H75_DEFAULT_TASKS.map(t => Object.assign({}, t, started ? { from: today } : {})));
-    c.groups = JSON.parse(JSON.stringify(H75_GROUPS)); c.routine = 'winter-v1'; H75.save(c);
+  /* Switch to another list from today, keeping past days scored on the tasks they had. */
+  useTemplate(k) {
+    const tpl = JSON.parse(JSON.stringify(H75_TEMPLATES[k])); const c = H75.cfg(); const today = D.today();
+    const started = c.attempts.some(a => a.start < today);
+    const keep = started ? c.tasks.filter(t => !t.from || t.from < today).map(t => Object.assign({}, t, { until: t.until && t.until < today ? t.until : today, group: tpl.groups[0].id })) : [];
+    const taken = new Set(keep.map(t => t.id));
+    c.tasks = keep.concat(tpl.tasks.map(t => Object.assign(t, taken.has(t.id) ? { id: uid() } : {}, started ? { from: today } : {})));
+    c.groups = tpl.groups; H75.save(c);
   },
   live(t, date) { return (!t.from || date >= t.from) && (!t.until || date < t.until); },
   current() { return H75.cfg().attempts.find(a => a.status === 'active') || null; },
@@ -143,7 +146,8 @@ function h75Setup() {
         ${t.kind === 'water' || t.kind === 'pages' ? `<label class="row-nw small muted h-tgt"><input class="input sm num" data-h75task="target" inputmode="decimal" value="${t.target}" aria-label="Daily target">${t.kind === 'water' ? 'L' : 'pages'}</label>` : ''}
         <button type="button" class="btn icon ghost sm" data-act="h75TaskMenu" data-tid="${t.id}" aria-label="More for ${esc(t.label)}">${icon('more')}</div>`).join('') || '<p class="small muted">Nothing in this section yet.</p>'}</div>
       <div class="row-nw wrap"><button class="btn sm" type="button" data-act="h75TaskAdd" data-kind="check" data-gid="${g.id}">${icon('plus')} Add item</button><button class="btn ghost sm" type="button" data-act="h75TaskAdd" data-kind="water" data-gid="${g.id}">${icon('plus')} Water tracker</button><button class="btn ghost sm" type="button" data-act="h75TaskAdd" data-kind="pages" data-gid="${g.id}">${icon('plus')} Pages counter</button><button class="btn ghost sm" type="button" data-act="h75TaskAdd" data-kind="photo" data-gid="${g.id}">${icon('plus')} Progress photo</button></div></div>`; }).join('')}
-    <div class="row-nw wrap"><button class="btn" type="button" data-act="h75GroupAdd">${icon('plus')} Add a section</button><span class="tiny faint">e.g. "Afternoon" or "Summer Morning Routine"</span></div>
+    <div class="row-nw wrap"><button class="btn" type="button" data-act="h75GroupAdd">${icon('plus')} Add a section</button><span class="tiny faint">e.g. "Morning" or "Afternoon"</span></div>
+    <div class="card stack"><div class="card-head"><h3>Start from a list</h3></div><div class="preset-row">${Object.entries(H75_TEMPLATES).map(([k, t]) => `<button type="button" class="preset" data-act="h75Template" data-k="${k}"><b>${esc(t.label)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div></div>
     <div class="card stack"><div class="card-head"><h3>Rules</h3></div>
       <label class="check"><input type="checkbox" data-h75set="strict" ${cfg.strict ? 'checked' : ''}><span>Strict: remind me to restart if I miss a day</span></label>
       <label class="row-nw small">Length <input class="input sm num" style="width:70px" data-h75set="length" inputmode="numeric" value="${cfg.length}"> days</label>
@@ -166,6 +170,7 @@ Object.assign(Actions, {
   h75Gym(d) { const att = H75.current(); if (!att) return; const r = H75.day(att, d.date); const before = H75.progress(att, d.date).complete; H75.patch(att, d.date, { done: Object.assign({}, r.done, { [d.task]: true }), notes: Object.assign({}, r.notes, { [d.task]: d.name }) }); h75Celebrate(att, d.date, before); h75Refresh(); },
   h75Open(d) { h75OpenDay(d.date); },
   async h75Restart() { const ok = await confirmDialog({ title: 'Restart from day 1?', text: 'This attempt is saved under "Past attempts" and a new day 1 starts today.', confirmLabel: 'Restart' }); if (!ok) return; const c = H75.cfg(); c.attempts.forEach(a => { if (a.status === 'active') { a.status = 'restarted'; a.end = D.today(); } }); c.attempts.push({ id: uid(), start: D.today(), status: 'active' }); H75.save(c); UI.set('hard75', 'today'); toast('New day 1. Again, stronger.'); },
+  async h75Template(d) { const t = H75_TEMPLATES[d.k]; if (!await confirmDialog({ title: `Use “${t.label}”?`, text: 'It replaces your current list from today on. Days you’ve already done stay as they were.', confirmLabel: 'Use this list', danger: false })) return; H75.useTemplate(d.k); toast('List changed'); },
   h75Soft() { const c = H75.cfg(); c.strict = false; H75.save(c); toast('No more restart reminders — change it in Setup any time'); },
   async h75Stop() { const ok = await confirmDialog({ title: 'Stop this attempt?', text: 'It moves to "Past attempts". Nothing is deleted.', confirmLabel: 'Stop' }); if (!ok) return; const c = H75.cfg(); c.attempts.forEach(a => { if (a.status === 'active') { a.status = 'stopped'; a.end = D.today(); } }); H75.save(c); },
   h75TaskAdd(d) { const c = H75.cfg(); const names = { check: 'New item', workout: 'Workout', water: 'Drink water', pages: 'Read', photo: 'Progress photo' }; const t = { id: uid(), group: d.gid || c.groups[0].id, kind: d.kind, label: names[d.kind] || 'New item' }; if (H75.current()) t.from = D.today(); if (d.kind === 'water') t.target = 3.8; if (d.kind === 'pages') t.target = 10; c.tasks.push(t); H75.save(c); setTimeout(() => { const el = $(`[data-tid="${t.id}"] [data-h75task="label"]`); if (el) { el.focus(); el.select(); } }, 60); },

@@ -29,7 +29,7 @@ function projectPage(p) {
     <div class="pj-head"><button type="button" class="pj-dot big" data-act="projectColor" data-id="${p.id}" aria-label="Change colour" title="Change colour"></button><input class="pj-name" data-sp="projects|${p.id}|name" value="${esc(p.name)}" aria-label="Project name" autocomplete="off"></div>
     <div class="pj-chips">
       <label class="pj-chip ${p.status === 'Active' ? 'on' : ''}"><span>Status</span><select class="select sm" data-sp="projects|${p.id}|status">${optList(PROJECT_STATUS, p.status)}</select></label>
-      <label class="pj-chip"><span>Life area</span><select class="select sm" data-sp="projects|${p.id}|area">${optList(AREA_OPTIONS, p.area || 'other')}</select></label>
+      <label class="pj-chip"><span>Life area</span><select class="select sm" data-sp="projects|${p.id}|area">${optList(areaOptions(p.area), p.area || 'other')}</select></label>
       <label class="pj-chip wide"><span>Part of task</span><select class="select sm" data-sp="projects|${p.id}|taskId"><option value="">— none —</option>${optList(taskOpts, p.taskId || '')}</select>${task ? `<button type="button" class="btn icon ghost sm" data-act="edit" data-col="tasks" data-id="${task.id}" aria-label="Open that task" title="Open that task">${icon('arrow')}</button>` : ''}</label>
       <label class="pj-chip"><span>Target</span><input class="input sm" type="date" data-sp="projects|${p.id}|targetDate" value="${esc(p.targetDate || '')}"></label>
       ${goals.length ? `<label class="pj-chip wide"><span>Goal</span><select class="select sm" data-sp="projects|${p.id}|goalId"><option value="">— none —</option>${optList(goals.map(g => ({ value: g.id, label: g.title })), p.goalId || '')}</select></label>` : ''}
@@ -93,8 +93,8 @@ Object.assign(Actions, {
   projectNew(d = {}) {
     const taskOpts = Tasks.open().map(t => ({ value: t.id, label: t.title }));
     formModal({ title: 'New project', submitLabel: 'Create & open', fields: [
-      { key: 'name', label: 'Project name', required: true, placeholder: 'e.g. Thesis chapter 2, Japan trip, Photo zine' },
-      { key: 'area', label: 'Life area', type: 'select', options: AREA_OPTIONS },
+      { key: 'name', label: 'Project name', required: true, placeholder: 'e.g. Japan trip, Photo zine, New desk' },
+      { key: 'area', label: 'Life area', type: 'select', options: r => areaOptions(r && r.area) },
       { key: 'taskId', label: 'Part of a task (optional)', type: 'select', blank: '— none —', options: taskOpts, help: 'Link it to a bigger task it helps you finish' },
       { key: 'targetDate', label: 'Target date (optional)', type: 'date' },
     ], values: { name: d.name || '', area: d.area || 'other', taskId: d.taskId || '', targetDate: '' },

@@ -1,5 +1,5 @@
 /* ===== core.js ===== */
-/* Saahim's Life Hub — core: utilities, dates, storage, sync, UI primitives, router */
+/* Station — core: utilities, dates, storage, sync, UI primitives, router */
 'use strict';
 
 /* ---------------- utilities ---------------- */
@@ -22,8 +22,9 @@ const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" targe
 /* ---------------- dates (YYYY-MM-DD strings, timezone-aware "today") ---------------- */
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
 const D = {
-  tz() { return (Store.ready && Settings.get().tz) || 'America/Edmonton'; },
+  tz() { return (Store.ready && Settings.get().tz) || deviceZone(); },
   parts(date = new Date()) {
     try {
       const f = new Intl.DateTimeFormat('en-CA', { timeZone: D.tz(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -174,7 +175,7 @@ const Store = {
 
 const Settings = {
   cache: null,
-  defaults() { return { name: 'Saahim', tz: 'America/Edmonton', hidden: [], pinned: [], dashboard: ['today', 'week', 'capture', 'areas'], categories: null, salahTracking: false, demoSeeded: false, writingFont: 'sans', gymUnit: 'kg', extCals: [], calFeed: null }; },
+  defaults() { return { name: '', tz: deviceZone(), addons: [], hidden: [], pinned: [], dashboard: ['today', 'week', 'capture', 'areas'], categories: null, salahTracking: false, demoSeeded: false, writingFont: 'sans', gymUnit: 'kg' }; },
   get() { const s = Store.single('settings'); return Object.assign(this.defaults(), s); },
   set(fields) { Store.setSingle('settings', Object.assign({}, Store.single('settings'), fields)); },
 };
@@ -282,29 +283,29 @@ const ICONS = {
   flame: '<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.5 1 2.5 2 3 0-3 .5-5.5.5-8z"/>',
   trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   scale: '<path d="M6 3h12l3 18H3z"/><path d="M12 8l2 3"/>',
-  apple: '<path d="M16 3c-1 .2-2.3 1-2.8 2.2-.5 1-.3 2.2-.3 2.2 1.2.1 2.4-.6 3-1.7.5-1 .3-2.7.1-2.7zM12.4 8c-1 0-2-.7-3.2-.7C7 7.3 5 9 5 12.5 5 16.6 7.6 21 9.6 21c1 0 1.6-.6 2.8-.6 1.2 0 1.6.6 2.8.6 1.6 0 3.1-2.6 3.8-4.4-1.6-.7-2.6-2.2-2.6-4 0-1.6.9-2.9 2.2-3.6-.8-1.2-2.2-2-3.6-2-1.2 0-1.8.6-2.6.6z"/>',
 };
 function icon(name, cls = '') { return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`; }
 
 /* ---------------- life areas ---------------- */
 const AREAS = [
   { id: 'finance', label: 'Finances', icon: 'wallet', page: 'finance', desc: 'Cash flow, budgets, bills, savings' },
-  { id: 'research', label: 'MSc & Research', icon: 'flask', page: 'research', desc: 'Experiments, papers, meetings' },
-  { id: 'hobbies', label: 'Hobbies', icon: 'camera', page: 'hobbies', desc: 'Photography, poetry, reading, sport' },
+  { id: 'research', label: 'Research', icon: 'flask', page: 'research', desc: 'Experiments, papers, meetings' },
+  { id: 'hobbies', label: 'Hobbies', icon: 'camera', page: 'hobbies', desc: 'What you do for fun' },
   { id: 'gym', label: 'Gym & Movement', icon: 'activity', page: 'gym', desc: 'Log sessions, track progress' },
   { id: 'hard75', label: '75 Hard', icon: 'flame', page: 'hard75', desc: '75 days, no days off' },
   { id: 'food', label: 'Food & Meals', icon: 'utensils', page: 'food', desc: 'Weekly plan, recipes, groceries' },
   { id: 'habits', label: 'Habits & Reflection', icon: 'sun', page: 'habits', desc: 'Daily check-in' },
   { id: 'islam', label: 'Islam', icon: 'moon', page: 'islam', desc: "Worship, Qur'an, du'a, learning" },
-  { id: 'writing', label: 'Substack & Writing', icon: 'pen', page: 'writing', desc: 'Ideas to published' },
+  { id: 'writing', label: 'Writing', icon: 'pen', page: 'writing', desc: 'Ideas to published' },
   { id: 'personal', label: 'Personal & Life Admin', icon: 'life', page: 'personal', desc: 'Appointments, renewals, people' },
   { id: 'goals', label: 'Goals & Reviews', icon: 'target', page: 'goals', desc: 'Weekly and monthly reviews' },
 ];
-const AREA_OPTIONS = AREAS.map(a => ({ value: a.id, label: a.label })).concat([{ value: 'other', label: 'Other' }]);
+/* What an area picker offers. Add-ons that are off are left out, unless the item being edited already uses one. */
+const areaOptions = current => AREAS.filter(a => a.id === current || !Addons.hides(a.page)).map(a => ({ value: a.id, label: a.label })).concat([{ value: 'other', label: 'Other' }]);
 const areaOf = id => AREAS.find(a => a.id === id);
 const areaLabel = id => (areaOf(id) || {}).label || (id === 'other' ? 'Other' : '');
 function areaChip(id) { const a = areaOf(id); if (!a && id !== 'other') return ''; return `<span class="pill area" style="background:var(--t-${esc(id)})">${esc(areaLabel(id))}</span>`; }
-function hiddenModule(id) { return (Settings.get().hidden || []).includes(id); }
+function hiddenModule(id) { return Addons.hides(id) || (Settings.get().hidden || []).includes(id); }
 
 /* ---------------- render loop ---------------- */
 let _bump = null;
@@ -363,7 +364,7 @@ function optList(options, v) {
   if (grp !== null) out += '</optgroup>'; return out;
 }
 /* life areas + active projects in one dropdown; projects carry the value "proj:<id>" */
-function areaOrProjectOptions(includeId) { const ps = typeof Store !== 'undefined' ? Store.all('projects').filter(p => !p.archived && (p.status !== 'Completed' || p.id === includeId)).sort((a, b) => (a.name || '').localeCompare(b.name || '')) : []; return AREA_OPTIONS.map(o => Object.assign({}, o, { group: 'Life areas' })).concat(ps.map(p => ({ value: 'proj:' + p.id, label: p.name, group: 'Projects' }))); }
+function areaOrProjectOptions(includeId, area) { const ps = typeof Store !== 'undefined' ? Store.all('projects').filter(p => !p.archived && (p.status !== 'Completed' || p.id === includeId)).sort((a, b) => (a.name || '').localeCompare(b.name || '')) : []; return areaOptions(area).map(o => Object.assign({}, o, { group: 'Life areas' })).concat(ps.map(p => ({ value: 'proj:' + p.id, label: p.name, group: 'Projects' }))); }
 function applyAreaOrProject(m) { const v = String(m.area || ''); if (v.startsWith('proj:')) { const p = Store.get('projects', v.slice(5)); m.projectId = p ? p.id : ''; m.area = p ? (p.area || 'other') : 'other'; } else if (Object.prototype.hasOwnProperty.call(m, '__ap')) { m.projectId = ''; } delete m.__ap; return m; }
 function controlHtml(f, v, rec, idPrefix = 'f_') {
   const id = idPrefix + f.key; const req = f.required ? ' required' : '';
@@ -554,7 +555,7 @@ const App = {
     root.innerHTML = `
       <div class="sb-hot" id="sbHot" aria-hidden="true"></div>
       <nav class="sidebar" id="sidebar" aria-label="Main">
-        <div class="brand"><span class="mark">S</span><span class="grow">Life Hub</span><button class="btn icon ghost sm sb-mode" id="sbMode" type="button"></button></div>
+        <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.6" stroke-width="1.4" stroke-dasharray="25.6 42" transform="rotate(-90 12 12)"/><path d="M12 3.6v4.6M12 15.8v4.6" stroke-width="1.4"/></g><rect x="10" y="10" width="4" height="4" fill="currentColor"/></svg><span class="grow">Station</span><button class="btn icon ghost sm sb-mode" id="sbMode" type="button"></button></div>
         <div id="navgroups"></div>
         <div class="sidebar-foot">
           <div class="segmented" role="group" aria-label="Theme" id="themeSeg"></div>
@@ -594,7 +595,7 @@ const App = {
     const content = $('#content'); if (!content) return;
     const y = window.scrollY; const active = document.activeElement; const activeId = active && active.id && content.contains(active) ? active.id : null;
     const keep = activeId && (active.tagName === 'TEXTAREA' || (active.tagName === 'INPUT' && /^(text|search|url|email|number|tel|)$/.test(active.type))) ? { v: active.value, a: active.selectionStart, b: active.selectionEnd } : null;
-    $('#pageTitle').textContent = page.title; document.title = `${page.title} · Saahim's Life Hub`;
+    $('#pageTitle').textContent = page.title; document.title = `${page.title} · Station`;
     if (typeof Charts !== 'undefined') Charts.reset();
     try { content.innerHTML = page.render(this.params); } catch (e) { console.error(e); content.innerHTML = `<div class="notice danger">This section hit an error: ${esc(e.message)}. Reload the page; your data is unaffected.</div>`; }
     if (page.mount) { try { page.mount(content, this.params); } catch (e) { console.error(e); } }

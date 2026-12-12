@@ -1,5 +1,5 @@
 /* ===== charts.js ===== */
-/* Life Hub — charts: line, columns (stacked or grouped), donut, calendar heatmap, sparkline, ring.
+/* Station — charts: line, columns (stacked or grouped), donut, calendar heatmap, sparkline, ring.
    Drawn as SVG at the real container width (text stays readable on phones), themed from CSS tokens,
    hover/keyboard tooltips, and a "Show as table" twin for every chart. */
 'use strict';

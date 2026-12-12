@@ -19,7 +19,7 @@ function homeHero(today) {
   return `<section class="home-hero">
     <div class="hh-text">
       <div class="hh-date">${esc(D.fmt(today, 'full'))}</div>
-      <h1 class="hh-greet">${greet}, ${esc(s.name)}.</h1>
+      <h1 class="hh-greet">${greet}${s.name ? `, ${esc(s.name)}` : ''}.</h1>
       <label class="hh-intent"><span class="sr-only">Today's intention</span><input class="input inline" id="intention_home" data-bind="days|${today}|intention" value="${esc(day.intention || '')}" placeholder="One line — what would make today good?"></label>
     </div>
     <div class="hh-rings">
@@ -47,7 +47,7 @@ function homeSchedule(today) {
     let out = '';
     if (!nowShown && it.startTime > now) { nowShown = true; out += `<div class="tl-now"><span>Now · ${D.fmtTime(now)}</span></div>`; }
     if (live) nowShown = true;
-    return out + `<button class="tl-item ${past ? 'past' : ''} ${live ? 'live' : ''} ${it.done ? 'done' : ''}" type="button" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><span class="tl-time">${D.fmtTime(it.startTime)}</span><span class="tl-dot kmk ${it.kind}"></span><span class="tl-body"><b>${esc(it.title)}</b><small>${it.endTime ? 'until ' + D.fmtTime(it.endTime) + ' · ' : ''}${esc(it.kind === 'ext' ? it.calName : areaLabel(it.area) || (it.kind === 'task' ? 'Task' : 'Event'))}${live ? ' · now' : ''}</small></span></button>`; };
+    return out + `<button class="tl-item ${past ? 'past' : ''} ${live ? 'live' : ''} ${it.done ? 'done' : ''}" type="button" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><span class="tl-time">${D.fmtTime(it.startTime)}</span><span class="tl-dot kmk ${it.kind}"></span><span class="tl-body"><b>${esc(it.title)}</b><small>${it.endTime ? 'until ' + D.fmtTime(it.endTime) + ' · ' : ''}${esc(areaLabel(it.area) || (it.kind === 'task' ? 'Task' : 'Event'))}${live ? ' · now' : ''}</small></span></button>`; };
   const timedHtml = timed.map(row).join('');
   return `<section class="card stack hcard">
     <div class="hc-head"><h2>${icon('calendar')} Schedule</h2><div class="row-nw"><button class="btn ghost sm" type="button" data-act="new" data-col="events" aria-label="Add event">${icon('plus')}</button><button class="btn ghost sm" type="button" data-act="nav" data-page="calendar">Calendar ${icon('chevron')}</button></div></div>
@@ -91,7 +91,7 @@ function homeDayPanel(d, list) {
   const when = it => it.kind === 'due' || (it.dueToo && !it.startTime) ? 'Due' : it.allDay || !it.startTime ? 'All day' : D.fmtTime(it.startTime);
   return `<div class="wk-panel">
     <div class="wk-ph"><b>${esc(D.fmt(d, 'long'))}</b><div class="row-nw"><button class="btn ghost sm" type="button" data-act="new" data-col="events" data-date="${d}" aria-label="Add an event on ${esc(D.fmt(d, 'long'))}">${icon('plus')} Event</button><button class="btn ghost sm" type="button" data-act="homeCal" data-date="${d}">Calendar ${icon('chevron')}</button></div></div>
-    ${list.length ? `<div class="wk-list">${list.map(it => `<button type="button" class="wk-it ${it.done ? 'done' : ''}" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><i class="kmk ${it.kind}"></i><span class="wk-time">${when(it)}</span><span class="wk-title">${esc(it.kind === 'due' ? it.title.replace(/^Due:\s*/, '') : it.title)}${it.kind === 'ext' ? ` <small>${esc(it.calName)}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="small muted">Nothing planned.</p>'}
+    ${list.length ? `<div class="wk-list">${list.map(it => `<button type="button" class="wk-it ${it.done ? 'done' : ''}" data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-date="${it.date}" data-key="${it.occKey || it.date}"><i class="kmk ${it.kind}"></i><span class="wk-time">${when(it)}</span><span class="wk-title">${esc(it.kind === 'due' ? it.title.replace(/^Due:\s*/, '') : it.title)}</span></button>`).join('')}</div>` : '<p class="small muted">Nothing planned.</p>'}
   </div>`;
 }
 function homeCapture() {

@@ -1,7 +1,7 @@
 /* ===== ical.js ===== */
-/* Life Hub — reading calendar feeds (.ics) such as a shared Apple/iCloud calendar.
+/* Station — reading calendar files (.ics).
    Parses events, repeats (RRULE with EXDATE and moved occurrences), all-day and timed events,
-   and converts every time into your Life Hub time zone. Read-only. */
+   and converts every time into Station time zone. Read-only. */
 'use strict';
 
 const ICal = (() => {
@@ -100,32 +100,3 @@ const ICal = (() => {
   }
   return { parse, expand, wallToUtc, tzOffset, normTz };
 })();
-
-/* ---------- your linked calendars (fetched on this device, read-only) ---------- */
-const ExtCal = {
-  busy: false, memo: {},
-  list() { return (Settings.get().extCals || []).filter(c => c && c.url); },
-  cache() { return Local.get('extcal') || {}; },
-  saveCache(c) { Local.set('extcal', c); },
-  get(id) { const c = this.cache(); return c[id] || null; },
-  items(from, to) {
-    const out = []; const tz = D.tz();
-    this.list().forEach(cal => { if (cal.hidden) return; const c = this.get(cal.id); if (!c || !c.parsed) return; const mk = cal.id + '|' + from + '|' + to + '|' + c.at + '|' + tz; if (!this.memo[mk]) { try { this.memo[mk] = ICal.expand(c.parsed, from, to, tz); } catch (e) { console.warn('calendar expand', e); this.memo[mk] = []; } } this.memo[mk].forEach(o => out.push(Object.assign({ kind: 'ext', id: cal.id + ':' + o.uid + ':' + o.date + (o.startTime || ''), baseId: cal.id, calName: cal.name || 'Apple Calendar', area: 'other', rec: o }, o))); });
-    return out;
-  },
-  async refresh(force) {
-    if (this.busy) return; const cals = this.list(); if (!cals.length) return; this.busy = true; const cache = this.cache(); let changed = false;
-    for (const cal of cals) {
-      const c = cache[cal.id]; if (!force && c) { const last = Math.max(c.at || 0, c.tried || 0); if (Date.now() - last < (c.error ? 5 : 20) * 60000) continue; }
-      try { const text = await this.fetchText(cal.url); const parsed = ICal.parse(text); parsed.events.forEach(e => { delete e.notes; }); cache[cal.id] = { at: Date.now(), parsed, count: parsed.events.length, name: parsed.name, error: '' }; changed = true; }
-      catch (e) { cache[cal.id] = Object.assign({}, c || {}, { error: e.message || 'Could not load', tried: Date.now() }); changed = true; }
-    }
-    this.memo = {}; if (changed) { this.saveCache(cache); bump(); } this.busy = false;
-  },
-  async fetchText(url) {
-    const https = String(url).trim().replace(/^webcal:\/\//i, 'https://');
-    try { const r = await fetch(https, { cache: 'no-store' }); if (r.ok) { const t = await r.text(); if (/BEGIN:VCALENDAR/.test(t)) return t; } } catch (e) { /* blocked by the browser (CORS) */ }
-    throw new Error('This calendar can only be read through the calendar relay. Turn on Cloud sync and set up the relay (step B2).');
-  },
-};
-

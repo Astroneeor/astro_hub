@@ -1,5 +1,5 @@
 /* ===== record.js ===== */
-/* Life Hub — record view: one Notion-style window for every record.
+/* Station — record view: one Notion-style window for every record.
    Big title (wraps, never cut off) · key properties · "More details" (closed until you open it) ·
    Notes with the block editor · saves as you type · full-screen writing · font choice. */
 'use strict';

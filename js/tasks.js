@@ -140,7 +140,7 @@ Schemas.tasks = {
   defaults: () => ({ status: 'Inbox', priority: 'Medium', area: 'other' }),
   fields: rec => [
     { key: 'title', label: 'Task', required: true, placeholder: 'What needs doing?' },
-    { key: 'area', label: 'Area or project', type: 'select', options: () => areaOrProjectOptions(rec && rec.projectId), help: 'Pick a life area, or one of your projects' },
+    { key: 'area', label: 'Area or project', type: 'select', options: () => areaOrProjectOptions(rec && rec.projectId, rec && rec.area), help: 'Pick a life area, or one of your projects' },
     { key: 'plannedDate', label: 'Planned date (optional)', type: 'date', help: 'When you mean to work on it' },
     { key: 'dueDate', label: 'Deadline', type: 'deadline', help: 'Only for a real, hard deadline' },
     { key: 'priority', label: 'Priority', type: 'select', options: ['High', 'Medium', 'Low'] },
@@ -150,7 +150,7 @@ Schemas.tasks = {
     { key: 'effort', label: 'Estimated effort', type: 'select', options: EFFORTS, more: true },
     { key: 'focusToday', label: "Today's priority", type: 'check', text: 'Mark as one of today’s three priorities', more: true },
     { key: 'category', label: 'Life admin category', type: 'select', blank: '—', options: PERSONAL_CATS, more: true, help: 'For Personal & Life Admin tasks' },
-    { key: 'kind', label: 'Research deadline type', type: 'select', blank: '—', options: RESEARCH_KINDS, more: true, help: 'For MSc & Research tasks' },
+    { key: 'kind', label: 'Research deadline type', type: 'select', blank: '—', options: RESEARCH_KINDS, more: true, help: 'For Research tasks' },
     ...Recur.fields(),
     ...reminderFields(),
   ],
@@ -197,7 +197,7 @@ Schemas.projects = {
   defaults: () => ({ status: 'Active', area: 'other' }),
   fields: rec => [
     { key: 'name', label: 'Project', required: true },
-    { key: 'area', label: 'Area', type: 'select', options: AREA_OPTIONS },
+    { key: 'area', label: 'Area', type: 'select', options: r => areaOptions(r && r.area) },
     { key: 'outcome', label: 'Desired outcome', type: 'textarea', rows: 2, placeholder: 'What will be true when this is done?' },
     { key: 'status', label: 'Status', type: 'select', options: PROJECT_STATUS },
     { key: 'targetDate', label: 'Target date (optional)', type: 'date' },
@@ -221,7 +221,7 @@ Schemas.notes = {
   fields: rec => [
     { key: 'title', label: 'Title', required: true },
     { key: 'type', label: 'Type', type: 'select', options: NOTE_TYPES },
-    { key: 'area', label: 'Area', type: 'select', options: AREA_OPTIONS },
+    { key: 'area', label: 'Area', type: 'select', options: r => areaOptions(r && r.area) },
     { key: 'date', label: 'Date', type: 'date' },
     { key: 'projectId', label: 'Project', type: 'select', blank: '— none —', options: () => Store.all('projects').filter(p => !p.archived).map(p => ({ value: p.id, label: p.name })), more: true },
     { key: 'tags', label: 'Tags', type: 'tags', more: true, placeholder: 'e.g. coding, methods' },
@@ -297,12 +297,12 @@ const TASK_SECTIONS = [
   { id: 'anytime', label: 'Anytime (no date)', icon: 'tasks', open: false },
   { id: 'waiting', label: 'Waiting on others', icon: 'clock', open: false },
 ];
-function taskForOptions(v) { const ps = Store.all('projects').filter(p => !p.archived && p.status !== 'Completed').sort((a, b) => (a.name || '').localeCompare(b.name || '')); return `<option value="">Everything</option><optgroup label="Projects">${ps.map(p => `<option value="p:${p.id}" ${v === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup><optgroup label="Life areas">${AREA_OPTIONS.map(o => `<option value="a:${o.value}" ${v === 'a:' + o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`; }
+function taskForOptions(v) { const ps = Store.all('projects').filter(p => !p.archived && p.status !== 'Completed').sort((a, b) => (a.name || '').localeCompare(b.name || '')); return `<option value="">Everything</option><optgroup label="Projects">${ps.map(p => `<option value="p:${p.id}" ${v === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup><optgroup label="Life areas">${areaOptions(String(v || '').slice(2)).map(o => `<option value="a:${o.value}" ${v === 'a:' + o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>`; }
 function renderTasksTab() {
   const mode = UI.get('taskMode') || 'upcoming'; const f = UI.get('taskFor') || ''; const today = D.today();
   const fp = f.startsWith('p:') ? f.slice(2) : ''; const fa = f.startsWith('a:') ? f.slice(2) : '';
   const quick = `<div class="quickadd tk-qa"><input class="input" id="qa_tasks" placeholder="Add a task… (Enter)" data-enter="taskQuickAdd" data-qa-pick="1" autocomplete="off">
-    <select class="select sm" data-qa-for aria-label="Area or project">${optList(areaOrProjectOptions(), fp ? 'proj:' + fp : fa || UI.get('qaFor') || 'other')}</select>
+    <select class="select sm" data-qa-for aria-label="Area or project">${optList(areaOrProjectOptions(fp, fa), fp ? 'proj:' + fp : fa || UI.get('qaFor') || 'other')}</select>
     <select class="select sm" data-qa-when aria-label="When">${optList([{ value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }, { value: 'anytime', label: 'No date' }, { value: 'inbox', label: 'Inbox' }], UI.get('qaWhen') || 'today')}</select>
     <button class="btn primary" type="button" data-act="taskQuickAdd" data-qa-pick="1">${icon('plus')} Add</button><button class="btn icon" type="button" data-act="new" data-col="tasks" aria-label="Full form" title="Full form (dates, deadline, repeat…)">${icon('edit')}</button></div>`;
   const head = `<div class="tk-bar"><div class="segmented" role="group" aria-label="View">${[['upcoming', 'By day'], ['groups', 'Area & project'], ['done', 'Done']].map(([k, l]) => `<button type="button" data-act="setUi" data-k="taskMode" data-v="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>

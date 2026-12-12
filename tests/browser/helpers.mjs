@@ -89,10 +89,21 @@ export async function startStation({ env = {}, stackEnv = {} } = {}) {
   } catch (e) { await close(); throw e; }
 }
 
+/** Waits for the app, answering the two set-up questions if this account hasn't been asked yet. */
+export async function setUp(page, { name = 'Someone', addons = [] } = {}) {
+  await page.waitForSelector('#content > *, #account[data-screen="name"]');
+  if (await page.locator('#account[data-screen="name"]').count()) {
+    await page.fill('#acName', name); await page.click('#acGo');
+    await page.waitForSelector('#account[data-screen="addons"]');
+    for (const id of addons) await page.check(`input[name="addon"][value="${id}"]`);
+    await page.click('#acGo'); await page.waitForSelector('#content > *');
+  }
+}
+
 /** Signs in through the real screen and waits for the app. */
-export async function signIn(page, app, who) {
+export async function signIn(page, app, who, setup) {
   await page.goto(app.url); await page.fill('#acEmail', who.email); await page.fill('#acPass', who.password);
-  await page.click('#acGo'); await page.waitForSelector('#content > *');
+  await page.click('#acGo'); await setUp(page, setup);
 }
 
 /** Collects anything that should never show up in the console. */

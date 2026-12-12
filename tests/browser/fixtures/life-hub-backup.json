@@ -1,0 +1,917 @@
+{
+ "app": "Saahim's Life Hub",
+ "version": 1,
+ "exportedAt": "2026-12-12T23:06:23.954Z",
+ "records": [
+  {
+   "id": "settings",
+   "updatedAt": 1,
+   "createdAt": 1,
+   "col": "singles",
+   "demoSeeded": true
+  },
+  {
+   "col": "singles",
+   "id": "hard75",
+   "attempts": [
+    {
+     "id": "bk-att",
+     "start": "2026-12-01",
+     "status": "active"
+    }
+   ],
+   "groups": [
+    {
+     "id": "morning",
+     "name": "Winter Morning Routine",
+     "time": "06:00"
+    },
+    {
+     "id": "night",
+     "name": "Winter Night Routine",
+     "time": "21:00"
+    }
+   ],
+   "tasks": [
+    {
+     "id": "m1",
+     "kind": "check",
+     "label": "6:00am",
+     "group": "morning"
+    },
+    {
+     "id": "m2",
+     "kind": "check",
+     "label": "Make Bed",
+     "group": "morning"
+    },
+    {
+     "id": "m3",
+     "kind": "check",
+     "label": "Lymphatic Stretches",
+     "group": "morning"
+    },
+    {
+     "id": "m4",
+     "kind": "check",
+     "label": "Fasted Weigh-In",
+     "group": "morning"
+    },
+    {
+     "id": "m5",
+     "kind": "check",
+     "label": "Water",
+     "group": "morning"
+    },
+    {
+     "id": "m6",
+     "kind": "check",
+     "label": "Walk 20 mins (dhikr)",
+     "group": "morning"
+    },
+    {
+     "id": "m7",
+     "kind": "check",
+     "label": "Deep Tissue Stretch (10 mins)",
+     "group": "morning"
+    },
+    {
+     "id": "m8",
+     "kind": "check",
+     "label": "20 Push-Ups",
+     "group": "morning"
+    },
+    {
+     "id": "m9",
+     "kind": "check",
+     "label": "20 Pull-Ups",
+     "group": "morning"
+    },
+    {
+     "id": "m10",
+     "kind": "check",
+     "label": "20 Squats",
+     "group": "morning"
+    },
+    {
+     "id": "m11",
+     "kind": "check",
+     "label": "Cold Shower",
+     "group": "morning"
+    },
+    {
+     "id": "m12",
+     "kind": "check",
+     "label": "Tahajjud",
+     "group": "morning"
+    },
+    {
+     "id": "m13",
+     "kind": "check",
+     "label": "Quran 10 mins",
+     "group": "morning"
+    },
+    {
+     "id": "m14",
+     "kind": "check",
+     "label": "Read 30 mins",
+     "group": "morning"
+    },
+    {
+     "id": "m15",
+     "kind": "check",
+     "label": "Fajr",
+     "group": "morning"
+    },
+    {
+     "id": "n1",
+     "kind": "check",
+     "label": "9:00pm",
+     "group": "night"
+    },
+    {
+     "id": "n2",
+     "kind": "check",
+     "label": "Stretch",
+     "group": "night"
+    },
+    {
+     "id": "n3",
+     "kind": "check",
+     "label": "Read 20 mins",
+     "group": "night"
+    },
+    {
+     "id": "n4",
+     "kind": "check",
+     "label": "Journal/Daily Reflection",
+     "group": "night"
+    },
+    {
+     "id": "n5",
+     "kind": "check",
+     "label": "Pray 2 Nafl",
+     "group": "night"
+    },
+    {
+     "id": "n6",
+     "kind": "check",
+     "label": "Quran (Mulk)",
+     "group": "night"
+    },
+    {
+     "id": "n7",
+     "kind": "check",
+     "label": "Skincare",
+     "group": "night"
+    },
+    {
+     "id": "n8",
+     "kind": "check",
+     "label": "Dua List",
+     "group": "night"
+    },
+    {
+     "id": "n9",
+     "kind": "check",
+     "label": "10:00pm Sleep",
+     "group": "night"
+    }
+   ],
+   "strict": true,
+   "length": 75,
+   "routine": "winter-v1",
+   "createdAt": 1797116783742,
+   "updatedAt": 1797116783953
+  },
+  {
+   "id": "gymPlan",
+   "days": [
+    {
+     "id": "rot-1",
+     "name": "Upper Back + Triceps + Forearms",
+     "exercises": []
+    },
+    {
+     "id": "rot-2",
+     "name": "Functional Leg Day",
+     "exercises": []
+    },
+    {
+     "id": "rot-3",
+     "name": "Chest + Biceps + Shoulders",
+     "exercises": []
+    },
+    {
+     "id": "rot-4",
+     "name": "Abs + Functional + Forearms",
+     "exercises": []
+    },
+    {
+     "id": "rot-5",
+     "name": "SARMS",
+     "exercises": []
+    },
+    {
+     "id": "rot-6",
+     "name": "Legs",
+     "exercises": []
+    },
+    {
+     "id": "rot-7",
+     "name": "Functional Cardio + Rest",
+     "exercises": []
+    },
+    {
+     "id": "rot-8",
+     "name": "Lats + Triceps + Forearms",
+     "exercises": []
+    },
+    {
+     "id": "rot-9",
+     "name": "Abs + Cardio",
+     "exercises": []
+    },
+    {
+     "id": "rot-10",
+     "name": "Chest + Biceps + Shoulders",
+     "exercises": []
+    }
+   ],
+   "notes": "",
+   "updatedAt": 1,
+   "createdAt": 1,
+   "col": "singles",
+   "seededTen": true
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-photography",
+   "name": "Photography",
+   "status": "Active",
+   "tracking": "sessions",
+   "countLabel": "",
+   "icon": "camera",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-poetry",
+   "name": "Poetry",
+   "status": "Active",
+   "tracking": "count",
+   "countLabel": "Poems written",
+   "icon": "pen",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-reading",
+   "name": "Reading",
+   "status": "Active",
+   "tracking": "count",
+   "countLabel": "Books finished",
+   "icon": "book",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-soccer",
+   "name": "Soccer",
+   "status": "Active",
+   "tracking": "sessions",
+   "countLabel": "",
+   "icon": "activity",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-badminton",
+   "name": "Badminton",
+   "status": "Active",
+   "tracking": "sessions",
+   "countLabel": "",
+   "icon": "activity",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-hobby-travel",
+   "name": "Travel",
+   "status": "Occasional",
+   "tracking": "notes",
+   "countLabel": "",
+   "icon": "compass",
+   "why": "",
+   "ideas": "",
+   "col": "hobbies"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-habit-qur-an-reading",
+   "name": "Qur'an reading",
+   "schedule": {
+    "type": "daily",
+    "days": [],
+    "times": 3
+   },
+   "order": 0,
+   "createdDate": "2026-12-12",
+   "col": "habits"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-habit-movement",
+   "name": "Movement",
+   "schedule": {
+    "type": "daily",
+    "days": [],
+    "times": 3
+   },
+   "order": 1,
+   "createdDate": "2026-12-12",
+   "col": "habits"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-habit-focused-research",
+   "name": "Focused research",
+   "schedule": {
+    "type": "days",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "times": 3
+   },
+   "order": 2,
+   "createdDate": "2026-12-12",
+   "col": "habits"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-habit-reading",
+   "name": "Reading",
+   "schedule": {
+    "type": "daily",
+    "days": [],
+    "times": 3
+   },
+   "order": 3,
+   "createdDate": "2026-12-12",
+   "col": "habits"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-habit-sleep-routine",
+   "name": "Sleep routine",
+   "schedule": {
+    "type": "daily",
+    "days": [],
+    "times": 3
+   },
+   "order": 4,
+   "createdDate": "2026-12-12",
+   "col": "habits"
+  },
+  {
+   "id": "seed-habit-stretching",
+   "name": "Stretching",
+   "schedule": {
+    "type": "daily",
+    "days": [],
+    "times": 3
+   },
+   "order": 5,
+   "createdDate": "2026-12-12",
+   "why": "A few minutes keeps the body loose.",
+   "updatedAt": 1,
+   "createdAt": 1,
+   "col": "habits"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-savings-emergency-fund",
+   "name": "Emergency fund",
+   "target": null,
+   "allocated": 0,
+   "targetDate": "",
+   "note": "",
+   "col": "savings"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-savings-travel",
+   "name": "Travel",
+   "target": null,
+   "allocated": 0,
+   "targetDate": "",
+   "note": "",
+   "col": "savings"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-savings-education",
+   "name": "Education",
+   "target": null,
+   "allocated": 0,
+   "targetDate": "",
+   "note": "",
+   "col": "savings"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-savings-major-purchase",
+   "name": "Major purchase",
+   "target": null,
+   "allocated": 0,
+   "targetDate": "",
+   "note": "",
+   "col": "savings"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-0",
+   "group": "zakat",
+   "text": "Confirm my zakat date (lunar year anniversary)",
+   "done": false,
+   "order": 0,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-1",
+   "group": "zakat",
+   "text": "List cash and bank balances on that date",
+   "done": false,
+   "order": 1,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-2",
+   "group": "zakat",
+   "text": "List gold and silver held",
+   "done": false,
+   "order": 2,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-3",
+   "group": "zakat",
+   "text": "List investments and savings",
+   "done": false,
+   "order": 3,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-4",
+   "group": "zakat",
+   "text": "List money owed to me that I expect back",
+   "done": false,
+   "order": 4,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-5",
+   "group": "zakat",
+   "text": "List debts I owe that are due",
+   "done": false,
+   "order": 5,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-6",
+   "group": "zakat",
+   "text": "Check the current nisab from a trusted source",
+   "done": false,
+   "order": 6,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-7",
+   "group": "zakat",
+   "text": "Ask a knowledgeable person about anything unclear",
+   "done": false,
+   "order": 7,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-8",
+   "group": "zakat",
+   "text": "Decide where the zakat will go",
+   "done": false,
+   "order": 8,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "seed-zakat-9",
+   "group": "zakat",
+   "text": "Record the payment in Finances (category: Charity)",
+   "done": false,
+   "order": 9,
+   "col": "checklist"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-task-1",
+   "demo": true,
+   "title": "Example: look over last experiment’s results",
+   "area": "research",
+   "status": "Next",
+   "priority": "Medium",
+   "plannedDate": "2026-12-12",
+   "effort": "30 min",
+   "col": "tasks"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-task-2",
+   "demo": true,
+   "title": "Example: renew library card",
+   "area": "personal",
+   "category": "Renewal",
+   "status": "Next",
+   "priority": "Low",
+   "dueDate": "2026-12-22",
+   "col": "tasks"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-task-3",
+   "demo": true,
+   "title": "Example: outline the methods chapter",
+   "area": "research",
+   "status": "Next",
+   "priority": "High",
+   "projectId": "ex-proj-1",
+   "col": "tasks"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-proj-1",
+   "demo": true,
+   "name": "Example: thesis chapter — methods",
+   "area": "research",
+   "kind": "Thesis chapter",
+   "status": "Active",
+   "outcome": "A complete, reviewed methods chapter",
+   "nextActionId": "ex-task-3",
+   "col": "projects"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-note-1",
+   "demo": true,
+   "title": "Example: a post about learning to rest",
+   "type": "Idea",
+   "area": "writing",
+   "date": "2026-12-12",
+   "content": "Notes capture anything. From a note you can create a task or a project, and the link back is kept.",
+   "col": "notes"
+  },
+  {
+   "id": "bk-note",
+   "title": "A note from the old app",
+   "area": "personal",
+   "date": "2026-12-01",
+   "content": "hello",
+   "col": "notes",
+   "createdAt": 1797116783952,
+   "updatedAt": 1797116783952
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-event-1",
+   "demo": true,
+   "title": "Example: supervisor meeting",
+   "area": "research",
+   "type": "Meeting",
+   "date": "2026-12-13",
+   "startTime": "10:00",
+   "endTime": "10:30",
+   "col": "events"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-tx-1",
+   "demo": true,
+   "type": "Expense",
+   "amount": 42.18,
+   "category": "Groceries",
+   "date": "2026-12-12",
+   "description": "Example: weekly groceries",
+   "col": "transactions"
+  },
+  {
+   "id": "bk-tx",
+   "type": "Expense",
+   "amount": 12.5,
+   "category": "Fitness",
+   "date": "2026-12-03",
+   "description": "Swim",
+   "col": "transactions",
+   "createdAt": 1797116783954,
+   "updatedAt": 1797116783954
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-bill-1",
+   "demo": true,
+   "name": "Example: streaming subscription",
+   "amount": 12.99,
+   "frequency": "Monthly",
+   "nextDate": "2026-12-24",
+   "category": "Subscriptions",
+   "active": true,
+   "reviewDate": "2027-02-10",
+   "col": "bills"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-exp-1",
+   "demo": true,
+   "name": "Example: exp-001 baseline",
+   "status": "Done",
+   "date": "2026-12-09",
+   "question": "Does the baseline reproduce the reported result? (placeholder — replace with yours)",
+   "cohort": "cohort-name-v1",
+   "model": "baseline model",
+   "preproc": "preproc v1",
+   "split": "5-fold CV, patient-level",
+   "metrics": "Dice 0.00 (placeholder)",
+   "changed": "Nothing; first run.",
+   "why": "Establish a reference point.",
+   "happened": "Replace with what actually happened.",
+   "interpretation": "",
+   "nextStep": "Try the first change you have in mind.",
+   "col": "experiments"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-paper-1",
+   "demo": true,
+   "title": "Example: a paper on MS lesion segmentation",
+   "authors": "Author et al.",
+   "year": 2024,
+   "topic": "lesion segmentation",
+   "status": "To read",
+   "relevance": "High",
+   "finding": "Replace with the paper’s main finding.",
+   "col": "papers"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-recipe-1",
+   "demo": true,
+   "name": "Example: chicken and rice",
+   "servings": 4,
+   "prepTime": "40 min",
+   "tags": [
+    "High-Protein"
+   ],
+   "reliable": true,
+   "ingredients": [
+    {
+     "qty": 600,
+     "unit": "g",
+     "name": "chicken thighs",
+     "group": "Protein"
+    },
+    {
+     "qty": 2,
+     "unit": "cup",
+     "name": "basmati rice",
+     "group": "Grains"
+    },
+    {
+     "qty": 1,
+     "unit": "",
+     "name": "onion",
+     "group": "Produce"
+    },
+    {
+     "qty": 2,
+     "unit": "tbsp",
+     "name": "olive oil",
+     "group": "Pantry"
+    },
+    {
+     "qty": 1,
+     "unit": "tsp",
+     "name": "cumin",
+     "group": "Pantry"
+    }
+   ],
+   "instructions": "Brown the chicken, soften the onion with cumin, add rinsed rice and water, cover and cook until done.",
+   "col": "recipes"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-wt-1",
+   "demo": true,
+   "name": "Example: full body A",
+   "type": "Strength",
+   "exercises": [
+    {
+     "name": "Squat",
+     "sets": [
+      {
+       "reps": 5,
+       "weight": ""
+      },
+      {
+       "reps": 5,
+       "weight": ""
+      },
+      {
+       "reps": 5,
+       "weight": ""
+      }
+     ]
+    },
+    {
+     "name": "Bench press",
+     "sets": [
+      {
+       "reps": 8,
+       "weight": ""
+      },
+      {
+       "reps": 8,
+       "weight": ""
+      },
+      {
+       "reps": 8,
+       "weight": ""
+      }
+     ]
+    },
+    {
+     "name": "Row",
+     "sets": [
+      {
+       "reps": 8,
+       "weight": ""
+      },
+      {
+       "reps": 8,
+       "weight": ""
+      },
+      {
+       "reps": 8,
+       "weight": ""
+      }
+     ]
+    }
+   ],
+   "col": "workoutTemplates"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-piece-1",
+   "demo": true,
+   "title": "Example: why I keep a notebook",
+   "stage": "Idea",
+   "theme": "attention",
+   "q1": "Replace with what you are trying to say.",
+   "checklist": [
+    {
+     "text": "Opening earns the next sentence",
+     "done": false
+    },
+    {
+     "text": "One clear thread; cut tangents",
+     "done": false
+    },
+    {
+     "text": "Each section ends with a reason to continue",
+     "done": false
+    },
+    {
+     "text": "Read aloud once",
+     "done": false
+    },
+    {
+     "text": "Headline and subtitle checked",
+     "done": false
+    },
+    {
+     "text": "Sources attributed",
+     "done": false
+    },
+    {
+     "text": "Images chosen and credited",
+     "done": false
+    }
+   ],
+   "col": "pieces"
+  },
+  {
+   "updatedAt": 1,
+   "createdAt": 1,
+   "id": "ex-goal-1",
+   "demo": true,
+   "title": "Example: submit one manuscript this year",
+   "area": "research",
+   "horizon": "This year",
+   "status": "Active",
+   "why": "Replace with your own goal and why it matters.",
+   "success": "Manuscript submitted and acknowledged.",
+   "featured": true,
+   "col": "goals"
+  },
+  {
+   "id": "bk-photo",
+   "ownerCol": "notes",
+   "ownerId": "bk-note",
+   "kind": "image",
+   "dataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAoACgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAYH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8ArQGSIwAAAAAAAAAAAAAAAB//2Q==",
+   "col": "media",
+   "createdAt": 1797116783953,
+   "updatedAt": 1797116783953
+  },
+  {
+   "id": "bk-att|2026-12-02",
+   "attemptId": "bk-att",
+   "date": "2026-12-02",
+   "done": {
+    "m1": true,
+    "m2": true
+   },
+   "notes": {},
+   "water": 0,
+   "pages": 0,
+   "note": "day two",
+   "col": "hard75days",
+   "createdAt": 1797116783953,
+   "updatedAt": 1797116783953
+  },
+  {
+   "id": "bk-dua",
+   "title": "Before sleeping",
+   "text": "text",
+   "col": "duas",
+   "createdAt": 1797116783953,
+   "updatedAt": 1797116783953
+  }
+ ]
+}

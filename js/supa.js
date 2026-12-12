@@ -77,7 +77,7 @@ const Supa = {
     clearTimeout(this.timer); Sync.status = 'syncing'; SaveStatus.refresh();
     try {
       const applied = await this.pull();
-      try { H75.applyRoutine(); migrateProjectDocs(); } catch (e) { console.warn(e); }
+      try { migrateProjectDocs(); } catch (e) { console.warn(e); }
       await this.push();
       const stuck = Array.from(Store.dirty).filter(k => this.refused.has(k)).length;
       if (stuck) { Sync.status = 'error'; Sync.detail = `${plural(stuck, 'item is', 'items are')} too big to save to your account (over 4 MB). A smaller photo usually fixes it.`; }

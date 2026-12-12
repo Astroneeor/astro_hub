@@ -3,7 +3,6 @@
    a day/week timesheet, and a report with totals, a bar chart, a donut and a breakdown. */
 'use strict';
 
-const TT_AREAS = AREAS.map(a => ({ value: a.id, label: a.label })).concat([{ value: 'other', label: 'Other' }]);
 const TT = {
   all() { return Store.all('timeEntries').filter(e => e.startMs); },
   running() { return TT.all().find(e => !e.endMs) || null; },
@@ -25,7 +24,7 @@ function ttBar() {
   const r = TT.running(); const area = r ? r.area : (Settings.get().ttLastArea || 'other');
   return `<div class="card tt-bar ${r ? 'on' : ''}">
     <input class="input tt-desc" id="ttDesc" value="${esc(r ? r.description || '' : '')}" placeholder="What are you working on?" aria-label="What are you working on?" autocomplete="off">
-    <select class="select tt-area" id="ttArea" aria-label="Life area">${optList(TT_AREAS, area)}</select>
+    <select class="select tt-area" id="ttArea" aria-label="Life area">${optList(areaOptions(area), area)}</select>
     <div class="tt-clock num" ${r ? `data-tt-live="${r.startMs}"` : ''}>${r ? TT.clock(TT.dur(r)) : '0:00:00'}</div>
     <button type="button" class="tt-go" data-act="${r ? 'ttStop' : 'ttStart'}" aria-label="${r ? 'Stop timer' : 'Start timer'}">${r ? '<span class="sq"></span>' : icon('play')}</button>
   </div>`;
@@ -138,7 +137,7 @@ function ttReport() {
 function ttForm(e, date, st, en) {
   const isNew = !e; const run = e && !e.endMs;
   const values = isNew ? { description: '', area: Settings.get().ttLastArea || 'other', date, start: st || '09:00', end: en || '10:00' } : { description: e.description, area: e.area || 'other', date: TT.dateOf(e.startMs), start: TT.timeOf(e.startMs), end: run ? '' : TT.timeOf(e.endMs) };
-  const fields = [{ key: 'description', label: 'What were you working on?', type: 'text', placeholder: 'e.g. Code for chapter 2' }, { key: 'area', label: 'Life area', type: 'select', options: TT_AREAS }, { key: 'date', label: 'Date', type: 'date', required: true }, { key: 'start', label: 'Start', type: 'time', required: true }];
+  const fields = [{ key: 'description', label: 'What were you working on?', type: 'text', placeholder: 'e.g. Code for chapter 2' }, { key: 'area', label: 'Life area', type: 'select', options: areaOptions(values.area) }, { key: 'date', label: 'Date', type: 'date', required: true }, { key: 'start', label: 'Start', type: 'time', required: true }];
   if (!run) fields.push({ key: 'end', label: 'End', type: 'time', required: true });
   formModal({ title: isNew ? 'Add time' : 'Edit time entry', fields, values, submitLabel: isNew ? 'Add' : 'Save', extraFoot: isNew ? '' : `<button class="btn ghost danger-text" type="button" data-tt-del>${icon('trash')} Delete</button>`,
     onSave(v) {

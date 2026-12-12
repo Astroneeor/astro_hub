@@ -133,6 +133,8 @@ svg[aria-hidden="true"]{width:1em;height:1em;vertical-align:-.15em;flex:0 0 auto
 .more-details>summary::-webkit-details-marker{display:none}
 .more-details[open]>summary{margin-bottom:10px}
 .check{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;font-size:.9rem;min-height:30px}
+.check.tall{align-items:flex-start}
+.check.tall input{flex:none;margin-top:3px}
 .check input{width:18px;height:18px;accent-color:var(--accent);margin:0}
 .segmented{display:inline-flex;background:var(--surface-2);border-radius:var(--r-m);padding:3px;gap:2px}
 .segmented button{border:0;background:transparent;padding:5px 10px;border-radius:var(--r-m);cursor:pointer;color:var(--muted);font-size:.84rem;font-weight:500;min-height:30px}
@@ -679,7 +681,6 @@ details.overdue>summary svg{width:14px;height:14px}
 .tl-allday{display:flex;gap:6px;flex-wrap:wrap}
 .tl-chip{border:0;border-radius:var(--r-m);padding:4px 10px;font-size:.8rem;background:var(--accent-soft);color:var(--accent-ink);cursor:pointer;font-weight:500}
 .tl-chip.task{background:var(--info-soft);color:var(--info)}
-.tl-chip.ext{background:var(--surface-2);color:var(--muted)}
 .tl-chip.publish{background:color-mix(in srgb,var(--c5) 14%,var(--surface));color:var(--c5)}
 .hchips{display:flex;flex-wrap:wrap;gap:8px}
 .hchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r-pill);padding:5px 14px 5px 6px;font-size:.88rem;font-weight:500;cursor:pointer;min-height:38px;transition:background .12s,border-color .12s;color:var(--text)}
@@ -735,10 +736,6 @@ details.overdue>summary svg{width:14px;height:14px}
 
 /* ---------- calendar: Apple events ---------- */
 .evchip.publish{border-left-color:var(--c5)}
-.evchip.ext{background:transparent;border:1px dashed var(--line-strong);border-left:3px solid var(--c-other);color:var(--muted)}
-.cal-week .evblock.ext{background:var(--surface-2);border-left-color:var(--c-other);color:var(--muted)}
-.extdot{display:none}
-.pill.extpill{background:var(--surface-2);color:var(--muted)}
 
 /* ---------- habits & check-ins ---------- */
 .ci{display:flex;flex-direction:column;gap:16px}
@@ -1642,21 +1639,19 @@ button.tk-gt:hover{text-decoration:underline}
 .kmk.task{background:transparent;border:2px solid var(--info);border-radius:0}
 .kmk.due{background:var(--danger);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .kmk.publish{background:var(--c5);border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.kmk.ext{background:transparent;border:2px solid var(--c-other)}
 .cal-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.86rem}
 .page-head .cal-key{max-width:none}
 .cal-key span{display:inline-flex;align-items:center;gap:6px}
 .wk-dots .kmk{width:6px;height:6px;border-width:1.5px}
 .wk-d.today .wk-dots .kmk{box-shadow:none;background:var(--on-accent)}
-.wk-d.today .wk-dots .kmk:is(.task,.ext){background:transparent;border-color:var(--on-accent)}
+.wk-d.today .wk-dots .kmk.task{background:transparent;border-color:var(--on-accent)}
 .wk-it .kmk{width:9px;height:9px}
 .tl-dot.kmk{width:12px;height:12px;margin-top:5px}
-.tl-dot.kmk:is(.task,.ext){background:var(--surface);box-shadow:0 0 0 3px var(--surface)}
+.tl-dot.kmk.task{background:var(--surface);box-shadow:0 0 0 3px var(--surface)}
 .evchip::before,.evblock strong::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--accent)}
 .evchip.task::before,.evblock.task strong::before{background:transparent;border:1.5px solid var(--info);border-radius:0}
 .evchip.due::before,.evblock.due strong::before{background:var(--danger);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .evchip.publish::before{background:var(--c5);border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.evchip.ext::before,.evblock.ext strong::before{background:transparent;border:1.5px solid var(--c-other)}
 td[data-differs]{background:var(--warn-soft);font-weight:700}
 td[data-differs]::after{content:" (differs)";color:var(--muted);font-weight:400}
 

@@ -1,5 +1,5 @@
 /* ===== blocks.js ===== */
-/* Life Hub — block editor (Notion-style): "/" menu, markdown shortcuts, to-dos, toggles, quotes,
+/* Station — block editor (Notion-style): "/" menu, markdown shortcuts, to-dos, toggles, quotes,
    callouts, code, dividers, images, links, indentation, drag to reorder, undo/redo, fonts. */
 'use strict';
 

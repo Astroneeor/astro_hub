@@ -38,7 +38,7 @@ const Embed = {
   site(url) { const e = Embed.of(url); return e ? e.site : 'link'; },
 };
 const GYM_PRESETS = {
-  ten: { label: 'My 10-day split', days: [
+  ten: { label: '10-day rotation', days: [
     ['Upper Back + Triceps + Forearms', []], ['Functional Leg Day', []], ['Chest + Biceps + Shoulders', []], ['Abs + Functional + Forearms', []], ['SARMS', []],
     ['Legs', []], ['Functional Cardio + Rest', []], ['Lats + Triceps + Forearms', []], ['Abs + Cardio', []], ['Chest + Biceps + Shoulders', []]] },
   ppl: { label: 'Push / Pull / Legs', days: [
@@ -191,7 +191,7 @@ Object.assign(Actions, {
     Modal.open({ title: d.name || em.site, size: em.tall ? '' : 'wide', html: `<div class="emb ${em.tall ? 'tall' : ''}"><iframe src="${esc(em.src)}" title="${esc(d.name || em.site)}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe></div>`, foot: `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${icon('arrow')} Open in ${esc(em.site)}</a><button class="btn primary" type="button" data-close>Close</button>` }); },
   gpLink(d) {
     const p = Gym.plan(); const day = p.days.find(x => x.id === d.day); const x = day && (day.exercises || []).find(e => e.id === d.ex); if (!x) return;
-    formModal({ title: x.name ? `Link for ${x.name}` : 'Exercise link', submitLabel: 'Save', fields: [{ key: 'link', label: 'Instagram, TikTok or YouTube link (or any web page)', type: 'url', placeholder: 'https://www.instagram.com/reel/…', help: 'It plays right here in the Life Hub — tap ▶ next to the exercise.' }], values: { link: x.link || '' },
+    formModal({ title: x.name ? `Link for ${x.name}` : 'Exercise link', submitLabel: 'Save', fields: [{ key: 'link', label: 'Instagram, TikTok or YouTube link (or any web page)', type: 'url', placeholder: 'https://www.instagram.com/reel/…', help: 'It plays right here in Station — tap ▶ next to the exercise.' }], values: { link: x.link || '' },
       onSave: v => { const q = Gym.plan(); const dd = q.days.find(y => y.id === d.day); const xx = dd && dd.exercises.find(e => e.id === d.ex); if (!xx) return; const pl = v.link ? Space.parseLink(v.link) : null; xx.link = pl ? pl.url : ''; Gym.savePlan(q); toast(xx.link ? 'Link saved' : 'Link removed'); } });
   },
   gymMarkDone(d) { const day = Gym.plan().days.find(x => x.id === d.day); if (!day) return; const w = Store.put('workouts', { date: D.today(), type: day.name, status: 'done', dayId: day.id, dayName: day.name, exercises: [], startedAt: Date.now(), finishedAt: Date.now(), notes: '' }); toast(`${Gym.dayLabel(day)} done`, { undo: () => Store.remove('workouts', w.id) }); },
@@ -295,7 +295,7 @@ function todayTab() {
   if (active) return `<div class="stack-l">${sessionHtml(active)}${weekStrip}</div>`;
   const quick = UI.get('gymQuick');
   let start;
-  if (!N) start = `<div class="card start-card"><div class="eyebrow">Your plan</div><h2>Set up your days</h2><p class="muted small">List your days once (Day 1, Day 2…). The Life Hub then tells you which one is up next and suggests your weights.</p><button class="btn primary" type="button" data-act="tab" data-scope="gym" data-tab="plan">${icon('edit')} Build my plan</button></div>`;
+  if (!N) start = `<div class="card start-card"><div class="eyebrow">Your plan</div><h2>Set up your days</h2><p class="muted small">List your days once (Day 1, Day 2…). Station then tells you which one is up next and suggests your weights.</p><button class="btn primary" type="button" data-act="tab" data-scope="gym" data-tab="plan">${icon('edit')} Build my plan</button></div>`;
   else {
     const day = nx.day; const exs = (day.exercises || []).filter(x => x.name);
     const rows = exs.map(px => { const sg = Gym.suggest(px); const kind = px.kind || 'weights'; const watch = px.link ? `<button class="btn icon ghost sm" type="button" data-act="gymWatch" data-url="${esc(px.link)}" data-name="${esc(px.name)}" aria-label="Watch ${esc(px.name)}" title="Watch the demo">${icon('play')}</button>` : '';
@@ -341,8 +341,8 @@ function planTab() {
     <datalist id="gpNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="row"><button class="btn primary" type="button" data-act="gpAddDay">${icon('plus')} Add a day</button></div>
     <details class="card disclose" data-ukey="gpMore" ${openAttr('gpMore', !p.days.filter(d => !d.demo).length)}><summary>Paste a list of days, or start from a template</summary>
-      <div class="stack-s mt"><label class="small muted" for="gpPaste">Paste one day per line (straight from Notes or Notion works — "Day 1 |" is removed for you)</label><textarea class="textarea" id="gpPaste" rows="4" placeholder="Day 1 | Upper Back + Triceps + Forearms&#10;Day 2 | Functional Leg Day&#10;Day 3 | Chest + Biceps + Shoulders"></textarea><div class="row"><button class="btn" type="button" data-act="gpPaste">${icon('plus')} Add these days</button></div></div>
-      <div class="preset-row mt">${Object.entries(GYM_PRESETS).map(([k, v]) => `<button type="button" class="preset" data-act="gpPreset" data-k="${k}"><b>${esc(v.label)}</b><small>${v.days.slice(0, 4).map((x, i) => `Day ${i + 1} · ${esc(x[0])}`).join('<br>')}${v.days.length > 4 ? `<br>+ ${v.days.length - 4} more` : ''}</small></button>`).join('')}</div>
+      <div class="stack-s mt"><label class="small muted" for="gpPaste">Paste one day per line (straight from Notes or Notion works — "Day 1 |" is removed for you)</label><textarea class="textarea" id="gpPaste" rows="4" placeholder="Day 1 | Upper body&#10;Day 2 | Legs&#10;Day 3 | Cardio"></textarea><div class="row"><button class="btn" type="button" data-act="gpPaste">${icon('plus')} Add these days</button></div></div>
+      <div class="preset-row mt">${Object.entries(GYM_PRESETS).filter(([k]) => k !== 'ten' || Addons.on('gymRotation')).map(([k, v]) => `<button type="button" class="preset" data-act="gpPreset" data-k="${k}"><b>${esc(v.label)}</b><small>${v.days.slice(0, 4).map((x, i) => `Day ${i + 1} · ${esc(x[0])}`).join('<br>')}${v.days.length > 4 ? `<br>+ ${v.days.length - 4} more` : ''}</small></button>`).join('')}</div>
     </details>
     <div class="card stack-s"><h3>Program notes</h3><textarea class="textarea autogrow" rows="3" id="gpNotes" data-gp="notes" placeholder="Anything about your program: focus, deloads, warm-ups…">${esc(p.notes || Store.single('program').text || '')}</textarea></div>
   </div>`;

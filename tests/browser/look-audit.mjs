@@ -1,5 +1,5 @@
 // Shared by look.test.mjs and shots.mjs: opens the app in one theme and size, and measures what is on screen.
-import { PAGES } from './helpers.mjs';
+import { PAGES, setUp } from './helpers.mjs';
 
 export const THEMES = ['locked', 'mission'];
 export const WIDTHS = [390, 1280];
@@ -25,7 +25,7 @@ export async function openApp(browser, url, { theme, width }) {
   await page.addInitScript(() => localStorage.setItem('station.session', JSON.stringify({ userId: 'look', email: 'someone@station.test', access: 'a', refresh: 'r', exp: 9e15 })));
   if (theme) await page.addInitScript((t) => localStorage.setItem('station.theme', t), theme);
   await page.goto(url);
-  await page.waitForSelector('#content > *');
+  await setUp(page, { addons: ['hard75', 'islam', 'gymRotation'] }); // every screen gets checked
   await page.evaluate(() => {
     const t = D.today(); const ws = D.weekStart(t);
     Store.put('projects', { id: 'look-picked', name: 'Balcony garden', area: 'hobbies', status: 'Active', color: 1 });
@@ -48,6 +48,7 @@ export async function openApp(browser, url, { theme, width }) {
     Store.put('experiments', { id: 'look-exp', name: 'exp-002', status: 'Running', date: t, cohort: 'cohort-name-v2', split: 'holdout', preproc: 'preproc v1' });
     Store.put('goals', { id: 'look-goal', title: 'Walk more', area: 'gym', horizon: 'This month', status: 'Paused' });
     Store.patch('hobbies', 'seed-hobby-photography', { skills: [{ id: 's0', name: 'Manual exposure', stage: 0 }, { id: 's1', name: 'Night shots', stage: 1 }, { id: 's2', name: 'Framing', stage: 2 }], tries: [{ id: 't0', text: 'Film camera' }, { id: 't1', text: 'Macro', done: true, doneAt: t }], buys: [{ id: 'b0', text: 'Tripod', price: 80 }] });
+    const plan = Gym.plan(); plan.days[0].exercises = [{ id: 'look-x', name: 'Squat', sets: 3, repMin: 5, repMax: 8, inc: 2.5, start: 60 }, { id: 'look-y', name: 'Row', sets: 3, repMin: 8, repMax: 12, inc: 2.5, start: null }]; Gym.savePlan(plan, true);
     Store.put('hobbyLogs', { id: 'look-hlog', hobbyId: 'seed-hobby-photography', date: t, note: 'Shot the river', minutes: 40 });
     bump();
   });
@@ -265,11 +266,15 @@ export const SCENES = {
   },
   '75 Hard, journey': async (page) => { await page.evaluate(() => UI.set('hard75', 'journey')); await go(page, 'hard75'); return 'body'; },
   '75 Hard, setup': async (page) => { await page.evaluate(() => UI.set('hard75', 'setup')); await go(page, 'hard75'); return 'body'; },
+  '75 Hard, winter list': async (page) => { await page.evaluate(() => { H75.useTemplate('winter'); UI.set('hard75', 'today'); }); await go(page, 'hard75'); return 'body'; },
   'empty pages': async (page) => { await page.evaluate(() => { ['tasks', 'projects', 'files', 'recipes', 'pieces', 'goals', 'events', 'papers', 'experiments'].forEach((c) => Store.all(c).forEach((r) => Store.remove(c, r.id, { silent: true }))); }); await go(page, 'projects'); return 'body'; },
   'empty tasks': async (page) => { await go(page, 'tasks'); return 'body'; },
   notices: async (page) => {
     await page.evaluate(() => { document.querySelector('#content').innerHTML = `<div class="stack">${['', 'ok', 'info', 'warn', 'danger'].map((c) => `<div class="notice ${c}">A ${c || 'plain'} notice.</div>`).join('')}<div class="row">${['', 'ok', 'info', 'warn', 'danger', 'accent', 'due', 'planned'].map((c) => `<span class="pill ${c}">${c || 'plain'}</span>`).join('')}</div><div class="row"><button class="btn primary">Save</button><button class="btn">Cancel</button><button class="btn danger">Delete</button><button class="btn ghost">More</button><button class="btn" disabled>Wait</button></div><div class="field"><label for="lkf">Email</label><input class="input" id="lkf" placeholder="you@example.com"><span class="help">Only used to sign in.</span></div><label class="check"><input type="checkbox" checked>Remember this</label></div>`; }); return 'body';
   },
+  ...Object.fromEntries(['signin', 'signup', 'code', 'newpass', 'forgot', 'expired', 'wait', 'retry', 'name', 'addons'].map((id) => [`account: ${id}`, async (page) => {
+    await page.evaluate((x) => { localStorage.setItem('station.pending', JSON.stringify({ email: 'someone@station.test', type: 'signup', at: Date.now() })); Account.show(x, { message: x === 'signin' ? 'Wrong email or password.' : '' }); }, id); return 'body';
+  }])),
 };
 
 /** The other tabs of each page that has them. */

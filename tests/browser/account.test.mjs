@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { launch, startStation, signIn, watchErrors } from './helpers.mjs';
+import { launch, startStation, signIn, setUp, watchErrors } from './helpers.mjs';
 
 let browser, app;
 before(async () => { browser = await launch(); app = await startStation(); });
@@ -10,7 +10,7 @@ after(async () => { await browser?.close(); await app?.close(); });
 const fresh = async (opts = {}) => { const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, ...opts }); return { ctx, page: await ctx.newPage() }; };
 const address = () => `n${randomBytes(4).toString('hex')}@station.test`;
 const message = (page) => page.locator('#acMsg').innerText();
-const inApp = (page) => page.waitForSelector('#content > *');
+const inApp = (page) => setUp(page);
 async function signUp(page, email, pass) {
   await page.goto(app.url); await page.click('[data-ac="signup"]');
   await page.fill('#acEmail', email); await page.fill('#acPass', pass); await page.click('#acGo');

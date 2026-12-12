@@ -1,5 +1,5 @@
 /* ===== research.js ===== */
-/* MSc & Research: priorities, experiments, literature, supervisor meetings, templates, notes */
+/* Research: priorities, experiments, literature, meetings, templates, notes */
 'use strict';
 
 const EXP_STATUS = ['Planned', 'Running', 'Done', 'Abandoned'];
@@ -19,19 +19,19 @@ Schemas.experiments = {
   label: 'Experiment', titleKey: 'name', size: 'wide',
   defaults: () => ({ status: 'Planned', date: D.today() }),
   fields: () => [
-    { key: 'name', label: 'Experiment name / ID', required: true, placeholder: 'e.g. exp-042 lesion-seg unet-3d' },
+    { key: 'name', label: 'Experiment name / ID', required: true, placeholder: 'e.g. exp-042 bigger sample' },
     { key: 'status', label: 'Status', type: 'select', options: EXP_STATUS },
     { key: 'date', label: 'Date', type: 'date' },
     { key: 'projectId', label: 'Project', type: 'select', blank: '— none —', options: () => Store.all('projects').filter(p => !p.archived && p.area === 'research').map(p => ({ value: p.id, label: p.name })) },
     { key: 'question', label: 'Question or hypothesis', type: 'textarea', rows: 2 },
-    { key: 'cohort', label: 'Cohort identifier', placeholder: 'e.g. internal MS cohort v3 (n=…)' },
+    { key: 'cohort', label: 'Cohort or dataset', placeholder: 'e.g. survey v3 (n=…)' },
     { key: 'model', label: 'Model or method' },
     { key: 'preproc', label: 'Preprocessing version' },
-    { key: 'split', label: 'Split & validation strategy', placeholder: 'e.g. 5-fold CV, patient-level' },
+    { key: 'split', label: 'Split & validation strategy', placeholder: 'e.g. 5-fold cross-validation' },
     { key: 'config', label: 'Configuration / hyperparameters', type: 'textarea', rows: 2, more: true },
     { key: 'changed', label: 'Lab log — What changed?', type: 'textarea', rows: 2, more: true },
     { key: 'why', label: 'Why did I change it?', type: 'textarea', rows: 2, more: true },
-    { key: 'metrics', label: 'Results & metrics', type: 'textarea', rows: 2, more: true, placeholder: 'e.g. Dice 0.00 (val), AUC 0.00 — one metric per line' },
+    { key: 'metrics', label: 'Results & metrics', type: 'textarea', rows: 2, more: true, placeholder: 'e.g. accuracy 0.00 — one metric per line' },
     { key: 'happened', label: 'What happened?', type: 'textarea', rows: 2, more: true },
     { key: 'interpretation', label: 'What does it suggest?', type: 'textarea', rows: 2, more: true },
     { key: 'nextStep', label: 'What should I try next?', type: 'textarea', rows: 2, more: true },
@@ -51,7 +51,7 @@ Schemas.papers = {
     { key: 'title', label: 'Title', required: true },
     { key: 'authors', label: 'Authors', placeholder: 'First author et al.' },
     { key: 'year', label: 'Year', type: 'number', step: 1 },
-    { key: 'topic', label: 'Topic', placeholder: 'e.g. lesion segmentation' },
+    { key: 'topic', label: 'Topic', placeholder: 'e.g. sleep and memory' },
     { key: 'url', label: 'DOI / URL', type: 'url' },
     { key: 'status', label: 'Reading status', type: 'select', options: PAPER_STATUS },
     { key: 'relevance', label: 'Relevance', type: 'select', options: ['', 'High', 'Medium', 'Low'] },
@@ -61,7 +61,7 @@ Schemas.papers = {
 };
 Schemas.meetings = {
   label: 'Meeting', titleKey: 'title', size: 'wide',
-  defaults: () => ({ date: D.today(), title: 'Supervisor meeting' }),
+  defaults: () => ({ date: D.today(), title: 'Meeting' }),
   doc: true, docLabel: 'Agenda & notes', docTemplate: 'meeting', docClear: ['progress', 'blockers', 'feedback', 'decisions', 'actions'],
   docFrom: r => sectionsDoc([['Progress since last time', r.progress], ['Blockers & questions', r.blockers], ['Feedback', r.feedback], ['Decisions', r.decisions], ['Action items', r.actions, true]]),
   fields: () => [
@@ -102,10 +102,10 @@ function compareTable(ids) {
     <div class="table-wrap"><table class="table"><thead><tr><th></th>${exps.map(e => `<th>${esc(e.name)}</th>`).join('')}</tr></thead><tbody>${rows.map(([k, l]) => `<tr><th>${l}</th>${exps.map(e => `<td class="prewrap small ${diff(k) && ['cohort', 'split', 'preproc'].includes(k) ? '' : ''}" ${diff(k) && ['cohort', 'split', 'preproc'].includes(k) ? 'data-differs' : ''}>${esc(e[k] || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
 }
 registerPage({
-  id: 'research', title: 'MSc & Research', icon: 'flask',
+  id: 'research', title: 'Research', icon: 'flask',
   render() {
     const tab = UI.get('research') || 'overview'; const today = D.today(); const ws = D.weekStart(today), we = D.add(ws, 6);
-    const head = `<div class="page-head"><div><h1>MSc & Research</h1><p>MRI, deep learning and multiple sclerosis. Summaries and links only — no participant data lives here.</p></div><div class="row"><button class="btn primary" type="button" data-act="new" data-col="experiments">${icon('plus')} Experiment</button><button class="btn" type="button" data-act="new" data-col="papers">${icon('plus')} Paper</button><button class="btn" type="button" data-act="new" data-col="meetings">${icon('plus')} Meeting</button></div></div>
+    const head = `<div class="page-head"><div><h1>Research</h1><p>Experiments, papers and meetings. Keep summaries and links here, not participants’ data.</p></div><div class="row"><button class="btn primary" type="button" data-act="new" data-col="experiments">${icon('plus')} Experiment</button><button class="btn" type="button" data-act="new" data-col="papers">${icon('plus')} Paper</button><button class="btn" type="button" data-act="new" data-col="meetings">${icon('plus')} Meeting</button></div></div>
       ${tabsHtml('research', [{ id: 'overview', label: 'Overview' }, { id: 'experiments', label: 'Experiments', count: Store.all('experiments').length }, { id: 'literature', label: 'Literature', count: Store.all('papers').length }, { id: 'meetings', label: 'Meetings' }, { id: 'templates', label: 'Templates' }, { id: 'notes', label: 'Notes & development' }], tab)}`;
     let body = '';
     if (tab === 'overview') {
@@ -118,7 +118,7 @@ registerPage({
         <div class="card stack-s"><h3>Current priorities</h3><p class="small muted">Three things that matter most right now.</p>${[1, 2, 3].map(i => `<input class="input" id="rp${i}" data-bind="single|researchPriorities|p${i}" value="${esc(pr['p' + i] || '')}" placeholder="Priority ${i}">`).join('')}</div>
         <div class="card"><div class="card-head"><h3>Active research projects</h3><button class="btn ghost sm" type="button" data-act="new" data-col="projects" data-area="research">${icon('plus')}</button></div>${projects.length ? `<div class="stack">${projects.map(p => projectCard(p, { hideArea: true })).join('')}</div>` : emptyState('No active research projects.', `<button class="btn" type="button" data-act="tab" data-scope="research" data-tab="templates">Start from a template</button>`)}</div>
         <div class="card"><div class="card-head"><h3>Deadlines</h3><span class="small muted">Thesis, manuscripts, abstracts, conferences</span></div>${deadlines.length ? `<div class="list">${deadlines.map(t => taskRow(t, { hideArea: true })).join('')}</div>` : '<p class="muted small">No research deadlines set. Add a due date (and a type) to a task.</p>'}<button class="btn ghost sm mt" type="button" data-act="new" data-col="tasks" data-area="research">${icon('plus')} Add deadline</button></div>
-        <div class="card"><div class="card-head"><h3>Supervisor meetings</h3><button class="btn ghost sm" type="button" data-act="new" data-col="meetings">${icon('plus')}</button></div>${upcoming.length || past.length ? `<div class="list">${upcoming.map(m => `<div class="item"><div class="body"><div class="title" data-act="edit" data-col="meetings" data-id="${m.id}">${esc(m.title)}</div><div class="meta">${esc(D.rel(m.date))}${m.time ? ' ' + D.fmtTime(m.time) : ''}${m.with ? ' · ' + esc(m.with) : ''}</div></div><span class="pill accent">Upcoming</span></div>`).join('')}${past.map(m => `<div class="item"><div class="body"><div class="title" data-act="edit" data-col="meetings" data-id="${m.id}">${esc(m.title)}</div><div class="meta">${esc(D.fmt(m.date))}${m.decisions ? ' · ' + esc(m.decisions.slice(0, 80)) : ''}</div></div></div>`).join('')}</div>` : '<p class="muted small">No meetings logged. The meeting form is a reusable agenda: progress, blockers, feedback, decisions, actions.</p>'}</div>
+        <div class="card"><div class="card-head"><h3>Meetings</h3><button class="btn ghost sm" type="button" data-act="new" data-col="meetings">${icon('plus')}</button></div>${upcoming.length || past.length ? `<div class="list">${upcoming.map(m => `<div class="item"><div class="body"><div class="title" data-act="edit" data-col="meetings" data-id="${m.id}">${esc(m.title)}</div><div class="meta">${esc(D.rel(m.date))}${m.time ? ' ' + D.fmtTime(m.time) : ''}${m.with ? ' · ' + esc(m.with) : ''}</div></div><span class="pill accent">Upcoming</span></div>`).join('')}${past.map(m => `<div class="item"><div class="body"><div class="title" data-act="edit" data-col="meetings" data-id="${m.id}">${esc(m.title)}</div><div class="meta">${esc(D.fmt(m.date))}${m.decisions ? ' · ' + esc(m.decisions.slice(0, 80)) : ''}</div></div></div>`).join('')}</div>` : '<p class="muted small">No meetings logged. The meeting form is a reusable agenda: progress, blockers, feedback, decisions, actions.</p>'}</div>
         <div class="card"><div class="card-head"><h3>This week's research tasks</h3></div><div class="quickadd mb"><input class="input sm" id="qa_research" placeholder="Add a research task for this week…" data-enter="taskQuickAdd" data-area="research" data-planned="today" data-status="Next"><button class="btn sm primary" type="button" data-act="taskQuickAdd" data-area="research" data-planned="today" data-status="Next">${icon('plus')}</button></div>${weekTasks.length ? `<div class="list">${weekTasks.map(t => taskRow(t, { hideArea: true, date: t.occDate })).join('')}</div>` : '<p class="muted small">Nothing planned this week.</p>'}</div>
         <div class="card"><div class="card-head"><h3>Recent experiments</h3><button class="btn ghost sm" type="button" data-act="tab" data-scope="research" data-tab="experiments">All</button></div>${recent.length ? `<div class="stack">${recent.map(expCard).join('')}</div>` : emptyState('No experiments logged yet.', `<button class="btn" type="button" data-act="new" data-col="experiments">Log one</button>`)}</div>
       </div>`;

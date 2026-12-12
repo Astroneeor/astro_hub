@@ -124,7 +124,7 @@ const Files = {
     } catch (e) { const box = $('.fl-doc', h.el); if (box) box.innerHTML = `<p class="muted">${e.message === 'nofile' ? 'This file is only on the device you added it from.' : 'Couldn’t preview this document here — use Download to open it in Word or Pages.'}</p>`; }
   },
   async remove(id) {
-    const f = Store.get('files', id); if (!f) return; if (!await confirmDialog({ title: `Delete "${f.name}"?`, text: 'It will be removed from the Life Hub on all your devices.', confirmLabel: 'Delete' })) return;
+    const f = Store.get('files', id); if (!f) return; if (!await confirmDialog({ title: `Delete "${f.name}"?`, text: 'It will be removed from Station on all your devices.', confirmLabel: 'Delete' })) return;
     Store.remove('files', id); if (!f.url) Files.forget(id);
     toast('File deleted');
   },

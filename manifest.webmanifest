@@ -1,12 +1,12 @@
 {
-  "name": "Saahim's Life Hub",
-  "short_name": "Life Hub",
+  "name": "Station",
+  "short_name": "Station",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#050505",
   "theme_color": "#050505",
-  "description": "Personal life dashboard",
+  "description": "Tasks, calendar, money, habits, gym, meals and notes in one place",
   "icons": [
     {
       "src": "icon-192.png",

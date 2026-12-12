@@ -6,7 +6,7 @@
 const MOODS = ['Low', 'Meh', 'Okay', 'Good', 'Great'];
 const ENERGY = ['Drained', 'Low', 'Steady', 'Good', 'Charged'];
 const Habits = {
-  all() { return Store.all('habits').filter(h => !h.archived).sort((a, b) => (a.order || 0) - (b.order || 0)); },
+  all() { return Store.all('habits').filter(h => !h.archived && (h.id !== QURAN_HABIT || Addons.on('islam'))).sort((a, b) => (a.order || 0) - (b.order || 0)); },
   day(date) { return Store.get('days', date) || { id: date, habits: {} }; },
   setDay(date, fields) { const cur = Store.get('days', date) || { id: date, habits: {} }; Store.put('days', Object.assign({}, cur, fields, { id: date })); },
   scheduleOn(h, date) { const hist = (h.history || []).slice().sort(byKey('until')); for (const e of hist) if (date <= e.until) return e.schedule; return h.schedule || { type: 'daily' }; },
@@ -34,7 +34,7 @@ Schemas.habits = {
   label: 'Habit', titleKey: 'name',
   defaults: () => ({ scheduleType: 'daily', scheduleDays: ['1', '2', '3', '4', '5'], scheduleTimes: 3 }),
   fields: () => [
-    { key: 'name', label: 'Habit', required: true, placeholder: "e.g. Qur'an reading" },
+    { key: 'name', label: 'Habit', required: true, placeholder: "e.g. Drink more water" },
     { key: 'scheduleType', label: 'Schedule', type: 'select', options: [{ value: 'daily', label: 'Every day' }, { value: 'days', label: 'Selected weekdays' }, { value: 'perWeek', label: 'A number of times per week' }] },
     { key: 'scheduleDays', label: 'Weekdays', type: 'multiselect', options: [1, 2, 3, 4, 5, 6, 0].map(d => ({ value: String(d), label: DAYS[d].slice(0, 3) })), help: 'Used when the schedule is "Selected weekdays"' },
     { key: 'scheduleTimes', label: 'Times per week', type: 'number', min: 1, max: 7, step: 1, help: 'Used when the schedule is "times per week"' },
@@ -68,7 +68,7 @@ function habitToggles(date) {
   return `<div class="hpills">${hs.map(h => { const st = (Habits.day(date).habits || {})[h.id] || ''; return `<div class="hpill ${st}"><button type="button" class="hp-main" data-act="habitSet" data-id="${h.id}" data-date="${date}" data-state="done" aria-pressed="${st === 'done'}"><span class="hp-check" aria-hidden="true">${st === 'done' ? icon('check') : ''}</span><span class="hp-name">${esc(h.name)}</span>${Habits.flexible(h, date) ? `<span class="hp-sub">${esc(Habits.describe(Habits.scheduleOn(h, date)))}</span>` : ''}</button><button type="button" class="hp-miss" data-act="habitSet" data-id="${h.id}" data-date="${date}" data-state="missed" aria-pressed="${st === 'missed'}" title="Mark as missed">Missed</button></div>`; }).join('')}</div>`;
 }
 function checkInHtml(date) {
-  const day = Habits.day(date); const salah = Settings.get().salahTracking;
+  const day = Habits.day(date); const salah = Settings.get().salahTracking && Addons.on('islam');
   return `<div class="ci">
     <div class="field"><label for="intent_${date}">Intention for the day</label><input class="input" id="intent_${date}" data-bind="days|${date}|intention" value="${esc(day.intention || '')}" placeholder="One sentence, e.g. finish the preprocessing run calmly"></div>
     <div><div class="eyebrow mb">Habits</div>${habitToggles(date)}</div>
@@ -95,7 +95,7 @@ function openCheckIn(date) { CheckIn.open(date); }
 /* ---------- history of check-ins ---------- */
 function historyCard(day) {
   const d = day.id; const hs = Habits.all(); const done = hs.filter(h => (day.habits || {})[h.id] === 'done'); const missed = hs.filter(h => (day.habits || {})[h.id] === 'missed');
-  const salahN = Object.values(day.salah || {}).filter(Boolean).length;
+  const salahN = !Addons.on('islam') ? 0 : Object.values(day.salah || {}).filter(Boolean).length;
   const dots = (v, lab) => v ? `<span class="hc-scale" title="${lab}: ${v} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span>` : '';
   return `<article class="card tight hist-card" data-act="checkIn" data-date="${d}" tabindex="0" role="button" aria-label="Open check-in for ${esc(D.fmt(d, 'full'))}">
     <div class="row-nw between"><div><div class="hist-date">${esc(D.fmt(d, 'long'))}</div><div class="tiny faint">${esc(D.rel(d) === D.fmt(d, 'short') ? '' : D.rel(d))}</div></div><div class="row-nw tiny muted">${day.mood ? `<span class="row-nw" style="gap:4px">Mood ${dots(day.mood, 'Mood')}</span>` : ''}${day.energy ? `<span class="row-nw" style="gap:4px">Energy ${dots(day.energy, 'Energy')}</span>` : ''}</div></div>
