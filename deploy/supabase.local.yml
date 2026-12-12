@@ -1,0 +1,76 @@
+# Station's Supabase: database, sign-in, the data API and file storage. Nothing here is published, not even to
+# localhost: only the Station container can reach it, over `station-net`.
+# Installed as ~/docker-stacks/stacks/supabase-station/docker-compose.local.yml (see DEPLOY.md).
+services:
+  # Not used. Behind a profile so a plain `docker compose up -d` (and the heal timer) never creates them.
+  studio:
+    profiles: [full]
+  imgproxy:
+    profiles: [full]
+  meta:
+    profiles: [full]
+  functions:
+    profiles: [full]
+  realtime:
+    profiles: [full]
+  supavisor:
+    profiles: [full]
+  api-gw:
+    container_name: supabase-station-envoy
+    profiles: [full]
+    depends_on: !reset {}
+    ports: !reset []
+
+  db:
+    container_name: supabase-station-db
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+  rest:
+    container_name: supabase-station-rest
+    networks: [default, station-net]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+  storage:
+    container_name: supabase-station-storage
+    networks: [default, station-net]
+    depends_on: !override
+      db:
+        condition: service_healthy
+      rest:
+        condition: service_started
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes: !override
+      - /mnt/storage/data/supabase-station/storage:/var/lib/storage
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+  auth:
+    container_name: supabase-station-auth
+    networks: [default, station-net]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+    environment:
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      # Caps how many accounts can exist (supabase/migrations/0001_station.sql).
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: "true"
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/public/hook_before_user_created
+      # 6-digit code emails, served by Station itself.
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://station:8080/email/confirm.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://station:8080/email/recovery.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Your Station code
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Your Station reset code
+      # Everyone arrives through the tunnel: limit sign-ins by the visitor's own address.
+      GOTRUE_RATE_LIMIT_HEADER: CF-Connecting-IP
+      # Bot check and Google: filled in by deploy/set-secrets.sh.
+      GOTRUE_SECURITY_CAPTCHA_ENABLED: ${TURNSTILE_ENABLED:-false}
+      GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
+      GOTRUE_SECURITY_CAPTCHA_SECRET: ${TURNSTILE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://station.neeorlab.dev/auth/v1/callback
+
+networks:
+  # Shared with the Station app, which declares it `external: true`. Created by this stack's `up`.
+  station-net:
+    name: station-net
