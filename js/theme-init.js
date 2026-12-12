@@ -1,0 +1,1 @@
+(function(){try{var t=localStorage.getItem('hub.theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t)}var c=localStorage.getItem('hub.sidebar');window.__hubSidebar=c;}catch(e){}})();
