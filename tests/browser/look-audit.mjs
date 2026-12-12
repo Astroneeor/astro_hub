@@ -30,6 +30,16 @@ export async function openApp(browser, url, { theme, width }) {
     const hs = Habits.all();
     for (let k = 1; k < 20; k++) { const d = D.add(t, -k); const habits = {}; hs.forEach((h, i) => { if ((i + k) % 4) habits[h.id] = (i * k) % 5 === 0 ? 'missed' : 'done'; }); Store.put('days', Object.assign({}, Habits.day(d), { habits, mood: 1 + k % 5, energy: 1 + (k * 2) % 5 })); }
     const day = Habits.day(t); Store.put('days', Object.assign({}, day, { habits: { [hs[0].id]: 'done', [hs[1].id]: 'missed' }, mood: 4, energy: 3 }));
+    [['Read the draft', 'research', 9, 0, 95], ['Walk', 'gym', 11, 0, 25], ['Budget', 'finance', 11, 30, 50], ['Cook', 'food', 12, 30, 70], ['Letters', 'personal', 8, 0, 45], ['Sketch', 'hobbies', 13, 50, 35], ['Notes', 'writing', 7, 0, 20]].forEach(([description, area, h, m, min], i) => {
+      for (let k = 0; k < 3; k++) { const startMs = TT.ms(D.add(t, -k), `${pad(h)}:${pad(m)}`); Store.put('timeEntries', { id: `look-time-${i}-${k}`, description, area, startMs, endMs: startMs + (min + k * 5) * 6e4 }); }
+    });
+    [['Plan.pdf', ''], ['Budget.xlsx', ''], ['Photo.jpg', ''], ['Shared folder', 'https://example.com/a']].forEach(([name, url], i) => Store.put('files', { id: 'look-file-' + i, name, url, type: '', size: url ? 0 : 20480 * (i + 1), ownerCol: 'projects', ownerId: 'look-picked', status: url ? 'link' : 'local' }));
+    Store.patch('projects', 'look-picked', { links: [{ id: 'l1', title: 'Seed list', url: 'https://example.com' }], outcome: 'Something green by May' });
+    Store.put('budgets', { id: Fin.budgetId(D.monthKey(t), 'Groceries'), month: D.monthKey(t), category: 'Groceries', planned: 150 });
+    Store.put('experiments', { id: 'look-exp', name: 'exp-002', status: 'Running', date: t, cohort: 'cohort-name-v2', split: 'holdout', preproc: 'preproc v1' });
+    Store.put('goals', { id: 'look-goal', title: 'Walk more', area: 'gym', horizon: 'This month', status: 'Paused' });
+    Store.patch('hobbies', 'seed-hobby-photography', { skills: [{ id: 's0', text: 'Manual exposure', stage: 0 }, { id: 's1', text: 'Night shots', stage: 1 }, { id: 's2', text: 'Framing', stage: 2 }], tries: [{ id: 't0', text: 'Film camera' }, { id: 't1', text: 'Macro', done: true, doneAt: t }], buys: [{ id: 'b0', text: 'Tripod', price: 80 }] });
+    Store.put('hobbyLogs', { id: 'look-hlog', hobbyId: 'seed-hobby-photography', date: t, note: 'Shot the river', minutes: 40 });
     bump();
   });
   await page.waitForTimeout(80);
@@ -114,7 +124,7 @@ const collectText = (rootSel) => {
 export async function contrastProblems(page, root = 'body') {
   await page.evaluate(inPage);
   const items = await page.evaluate(collectText, root);
-  const style = await page.addStyleTag({ content: '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}::placeholder{color:transparent!important}svg text{fill:transparent!important}' });
+  const style = await page.addStyleTag({ content: '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important;text-decoration-color:transparent!important}::placeholder{color:transparent!important}svg text{fill:transparent!important}' });
   const png = await page.screenshot({ animations: 'disabled', scale: 'css' });
   await style.evaluate((n) => n.remove());
   const bad = await page.evaluate(async ([list, b64]) => {
@@ -151,7 +161,7 @@ export async function hueProblems(page, root = 'body') {
       const k = `${prop} ${L.name(el)}`; if (!seen.has(k)) seen.set(k, `${prop} ${c.map((v) => Math.round(v * 100) / 100)} on ${L.path(el)}`);
     });
     [document.documentElement, document.body, ...document.querySelector(rootSel).querySelectorAll('*')].forEach((el) => {
-      if (!L.shown(el)) return;
+      if (!L.shown(el) || el.closest('[data-swatch]')) return; // the list a person picks a project colour from
       [null, '::before', '::after'].forEach((ps) => {
         const s = getComputedStyle(el, ps); if (ps && (s.content === 'none' || s.content === 'normal')) return;
         check(el, 'text', s.color); check(el, 'background', s.backgroundColor); check(el, 'gradient', s.backgroundImage.replace(/url\("[^"]*"\)/g, '')); check(el, 'shadow', s.boxShadow);
@@ -163,7 +173,7 @@ export async function hueProblems(page, root = 'body') {
   }, root);
 }
 
-/** Focuses every button the way the keyboard does and looks for an outline that stands out from the page. */
+/** Focuses every button the way the keyboard does and looks for an outline that stands out from what it is drawn on. */
 export async function focusProblems(page, root = 'body') {
   await page.evaluate(inPage);
   await page.keyboard.press('Shift');
@@ -171,16 +181,22 @@ export async function focusProblems(page, root = 'body') {
     const L = window.__look; const seen = new Set(); let count = 0;
     const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
     const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-    const bg = lum(L.parse(getComputedStyle(document.body).backgroundColor));
+    const behind = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const c = L.parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) st.push(c); if (c && c[3] === 1) break; } let out = [5, 5, 5]; st.reverse().forEach((c) => { out = out.map((v, i) => c[i] * c[3] + v * (1 - c[3])); }); return out; };
     document.querySelector(rootSel).querySelectorAll('button:not([disabled]),a[href],summary,input[type=checkbox],[role=link][tabindex]').forEach((el) => {
       if (!L.shown(el)) return; el.focus({ preventScroll: true, focusVisible: true }); if (document.activeElement !== el) return; count++;
       // A hidden checkbox hands its outline to the label text drawn next to it.
       const target = el.matches('.chipcheck input') ? el.nextElementSibling : el;
-      const s = getComputedStyle(target); const c = L.parse(s.outlineColor);
-      const ok = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 && c && c[3] > 0.9 && (Math.max(lum(c), bg) + 0.05) / (Math.min(lum(c), bg) + 0.05) >= 3;
-      if (!ok) seen.add(`${L.path(el)}: ${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`);
+      const s = getComputedStyle(target); const c = L.parse(s.outlineColor); const off = parseFloat(s.outlineOffset); const w = parseFloat(s.outlineWidth);
+      const bg = lum(behind(off < 0 ? target : target.parentElement));
+      let why = s.outlineStyle === 'none' || w < 2 || !c || c[3] < 0.9 ? 'no outline' : (Math.max(lum(c), bg) + 0.05) / (Math.min(lum(c), bg) + 0.05) < 3 ? 'outline blends in' : '';
+      if (!why) { // an outline cut off by a clipping parent can't be seen either
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const b = target.getBoundingClientRect(); const e = Math.max(0, off + w) - 0.5; let cut = 0;
+        for (const [d, v] of [['left', b.left - e], ['right', b.right + e], ['top', b.top - e], ['bottom', b.bottom + e]]) for (let p = target.parentElement; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p); if (ps.overflowX === 'visible' && ps.overflowY === 'visible') continue; const q = p.getBoundingClientRect(); if (d === 'left' || d === 'top' ? v < q[d] : v > q[d]) { cut++; break; } }
+        if (off + w > 0 && cut > 2) why = 'outline is cut off on ' + cut + ' sides';
+      }
+      if (why) seen.add(`${L.path(el)}: ${why} (${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} offset ${s.outlineOffset})`);
     });
-    if (document.activeElement) document.activeElement.blur();
+    if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, 0);
     return { count, bad: [...seen] };
   }, root);
 }
@@ -219,9 +235,14 @@ export const SCENES = {
   more: async (page) => { await go(page, 'home'); await page.evaluate(() => App.moreSheet()); return '.overlay'; },
   search: async (page) => { await go(page, 'home'); await page.evaluate(() => openSearch()); await page.fill('#globalSearch', 'example'); return '.search-box'; },
   'check-in': async (page) => { await go(page, 'habits'); await page.evaluate(() => CheckIn.open(D.today())); return '.overlay,.rv-ov'; },
-  'habit trends': async (page) => { await go(page, 'habits'); await page.evaluate(() => { UI.set('habits', 'trends'); bump(); }); return 'body'; },
+  hobby: async (page) => { await page.evaluate(() => Actions.hobbyOpen({ id: 'seed-hobby-photography' })); return 'body'; },
+  'live workout': async (page) => { await page.evaluate(() => { const w = newSession(Gym.plan().days.find((d) => (d.exercises || []).length) || null, { name: 'Workout' }); if (w.exercises[0]) Object.assign(w.exercises[0].sets[0], { weight: 60, reps: 5, done: true }); Store.put('workouts', w); UI.set('gym', 'today'); }); await go(page, 'gym'); return 'body'; },
+  'running timer': async (page) => { await page.evaluate(() => TT.start('Read the draft', 'research')); await go(page, 'time'); return 'body'; },
   project: async (page) => { await page.evaluate(() => Actions.projectOpen({ id: 'look-picked' })); return 'body'; },
   'tasks by project': async (page) => { await go(page, 'tasks'); await page.evaluate(() => { const b = [...document.querySelectorAll('#content .segmented button')].find((x) => /project|group/i.test(x.textContent)); if (b) b.click(); }); return 'body'; },
+  'calendar day': async (page) => { await page.evaluate(() => UI.set('calView', 'day')); await go(page, 'calendar'); return 'body'; },
+  'time list': async (page) => { await page.evaluate(() => UI.set('ttView', 'list')); await go(page, 'time'); return 'body'; },
+  'time week': async (page) => { await page.evaluate(() => UI.set('ttView', 'week')); await go(page, 'time'); return 'body'; },
   'calendar month': async (page) => { await page.evaluate(() => UI.set('calView', 'month')); await go(page, 'calendar'); return 'body'; },
   'calendar agenda': async (page) => { await page.evaluate(() => UI.set('calView', 'agenda')); await go(page, 'calendar'); return 'body'; },
   '75 Hard, day 9': async (page) => {
@@ -240,4 +261,7 @@ export const SCENES = {
   },
 };
 
-export { PAGES };
+/** The other tabs of each page that has them. */
+export const TABBED = ['finance', 'research', 'gym', 'food', 'habits', 'islam', 'writing', 'goals', 'time', 'tasks', 'hobbies', 'personal'];
+export async function tabsOf(page, id) { await go(page, id); return page.$$eval('#content [data-act="tab"],#content [data-act$="Tab"],#content [data-act="ttView"]', (l) => [...new Map(l.map((b) => [b.textContent.trim(), b])).values()].filter((b) => b.getAttribute('aria-selected') !== 'true' && b.getAttribute('aria-pressed') !== 'true').map((b) => b.textContent.trim())); }
+export async function openTab(page, id, label) { await go(page, id); await page.evaluate((l) => { const b = [...document.querySelectorAll('#content [data-act="tab"],#content [data-act$="Tab"],#content [data-act="ttView"]')].find((x) => x.textContent.trim() === l); if (b) b.click(); }, label); await page.waitForTimeout(120); }

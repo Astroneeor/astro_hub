@@ -16,8 +16,8 @@ const FileBlobs = (() => {
 })();
 
 const FILE_KINDS = {
-  pdf: { label: 'PDF', color: '#c0503f' }, doc: { label: 'DOC', color: '#3f6fc0' }, sheet: { label: 'XLS', color: '#3f9160' }, slides: { label: 'PPT', color: '#c97a33' },
-  image: { label: 'IMG', color: '#8a62b0' }, text: { label: 'TXT', color: '#6e6c65' }, media: { label: 'MED', color: '#4f8f9c' }, zip: { label: 'ZIP', color: '#8c7a55' }, link: { label: 'LINK', color: '#4f7fa8' }, other: { label: 'FILE', color: '#6e6c65' },
+  pdf: { label: 'PDF', color: 'var(--ft-pdf)' }, doc: { label: 'DOC', color: 'var(--ft-doc)' }, sheet: { label: 'XLS', color: 'var(--ft-sheet)' }, slides: { label: 'PPT', color: 'var(--ft-slides)' },
+  image: { label: 'IMG', color: 'var(--ft-image)' }, text: { label: 'TXT', color: 'var(--ft-text)' }, media: { label: 'MED', color: 'var(--ft-media)' }, zip: { label: 'ZIP', color: 'var(--ft-zip)' }, link: { label: 'LINK', color: 'var(--ft-link)' }, other: { label: 'FILE', color: 'var(--ft-other)' },
 };
 const Files = {
   MAX: 25 * 1024 * 1024, BUCKET: 'files', busy: new Set(),

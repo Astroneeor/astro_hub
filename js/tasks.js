@@ -184,7 +184,8 @@ Schemas.tasks.loadValues = r => Object.assign(Recur.toForm(r), { focusToday: r.f
 /* ---------- projects ---------- */
 const PROJECT_STATUS = ['Planned', 'Active', 'Paused', 'Completed'];
 const Projects = {
-  color(p) { return SPACE_COLORS[(p.color != null ? p.color : Math.abs([...String(p.id)].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7))) % SPACE_COLORS.length]; },
+  /* a colour someone picked looks the same in every theme; otherwise the theme hands one out */
+  color(p) { if (p.color != null) return SPACE_COLORS[p.color % SPACE_COLORS.length]; return `var(--pj-${Math.abs([...String(p.id)].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7)) % SPACE_COLORS.length})`; },
   forTask(tid) { return Store.all('projects').find(p => !p.archived && p.taskId === tid) || null; },
   lastTouched(p) { const t = Math.max(p.updatedAt || 0, p.createdAt || 0, ...Tasks.byProject(p.id).map(t => t.updatedAt || 0)); return t || Date.now(); },
   active() { return Store.all('projects').filter(p => !p.archived && p.status === 'Active'); },

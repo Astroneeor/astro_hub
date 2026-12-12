@@ -89,7 +89,7 @@ Object.assign(Actions, {
   projectOpen(d) { const p = Store.get('projects', d.id); if (!p) return; UI.set('projectOpen', d.id); if (App.route !== 'projects') App.go('projects'); else { bump(); window.scrollTo({ top: 0 }); } },
   projectBack() { UI.set('projectOpen', null); bump(); window.scrollTo({ top: 0 }); },
   projectDetails(d) { RecordView.open('projects', d.id); },
-  projectColor(d, el) { const p = Store.get('projects', d.id); openMenu(el, SPACE_COLORS.map((c, i) => ({ label: ['Sage', 'Ember', 'Sky', 'Plum', 'Mustard', 'Iris', 'Teal', 'Clay'][i], icon: 'circle', act: () => Store.patch('projects', d.id, { color: i }) }))); setTimeout(() => $$('.menu button').forEach((b, i) => { const s = b.querySelector('svg'); if (s) { s.style.color = SPACE_COLORS[i]; s.style.fill = SPACE_COLORS[i]; } }), 0); },
+  projectColor(d, el) { const p = Store.get('projects', d.id); openMenu(el, SPACE_COLORS.map((c, i) => ({ label: ['Sage', 'Ember', 'Sky', 'Plum', 'Mustard', 'Iris', 'Teal', 'Clay'][i], icon: 'circle', act: () => Store.patch('projects', d.id, { color: i }) }))); setTimeout(() => $$('.menu button').forEach((b, i) => { const s = b.querySelector('svg'); if (s) { s.dataset.swatch = ''; s.style.color = SPACE_COLORS[i]; s.style.fill = SPACE_COLORS[i]; } }), 0); },
   projectNew(d = {}) {
     const taskOpts = Tasks.open().map(t => ({ value: t.id, label: t.title }));
     formModal({ title: 'New project', submitLabel: 'Create & open', fields: [

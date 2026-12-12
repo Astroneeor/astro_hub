@@ -4,10 +4,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, serveDir, PAGES, ROOT } from './helpers.mjs';
-import { THEMES, WIDTHS, SCENES, openApp, go, unfold, overflow, contrastProblems, hueProblems, focusProblems, tapProblems } from './look-audit.mjs';
+import { THEMES, WIDTHS, SCENES, TABBED, tabsOf, openTab, openApp, go, unfold, overflow, contrastProblems, hueProblems, focusProblems, tapProblems } from './look-audit.mjs';
 
 // Controls allowed to be under 40px on a phone, each with the reason. Links inside a sentence are skipped in look-audit.mjs.
-const TAP_EXEMPT = [];
+const TAP_EXEMPT = [
+  { selector: '.cal-month .evchip, .cal-month .btn', reason: 'Seven days share a phone width, so a month cell is 42px wide and holds several things. Day and Agenda view offer each of them at full size.' },
+  { selector: '.cal-week:not(.day) .allday .evchip, .cal-week:not(.day) .allday .btn', reason: 'Week view gives each day 40px of width. Same full-size alternatives in Day and Agenda view.' },
+  { selector: '.evblock', reason: 'Its height is how long the event lasts. Agenda view lists the same events at full size.' },
+  { selector: '.tc-b', reason: 'Its height is the time tracked. The time List view has the same entries at full size.' },
+];
 
 let browser, app;
 before(async () => { browser = await launch(); app = await serveDir(ROOT); });
@@ -50,6 +55,18 @@ for (const theme of THEMES) for (const width of WIDTHS) {
     test('no script errors', () => assert.deepEqual(page.errors, []));
   });
 }
+
+// Each page's other tabs, so charts, boards and forms that aren't on the first tab are measured too.
+for (const theme of THEMES) for (const width of WIDTHS) describe(`${theme} at ${width}px, tabs`, () => {
+  let page;
+  before(async () => { page = await openApp(browser, app.url, { theme, width }); });
+  after(async () => { await page?.context().close(); });
+  for (const id of TABBED) test(id, async () => {
+    const out = [];
+    for (const label of await tabsOf(page, id)) { await openTab(page, id, label); out.push(...(await measure(page, theme, width)).map((x) => `[${label}] ${x}`)); }
+    assert.equal(out.length, 0, `\n${out.join('\n')}`);
+  });
+});
 
 describe('theme switch', () => {
   const state = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem('station.theme'), synced: (Store.single('settings') || {}).theme,
