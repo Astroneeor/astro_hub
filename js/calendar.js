@@ -243,13 +243,13 @@ function icsText(items, opts = {}) {
 
 /* ---------- Apple Calendar: a private link your iPhone/Mac subscribes to ---------- */
 const CalFeed = {
-  STATUS: 'hub.calfeed', timer: null, busy: false, again: false,
+  timer: null, busy: false, again: false,
   cfg() { const c = Settings.get().calFeed || {}; return { enabled: !!c.enabled, token: c.token || '', include: Object.assign({ tasks: true, due: true, publish: true, notes: false }, c.include || {}) }; },
   set(fields) { Settings.set({ calFeed: Object.assign(this.cfg(), fields) }); },
-  ready() { return typeof Supa !== 'undefined' && Supa.signedIn() && !!(Supa.cfg() || {}).userId; },
+  ready() { return false; },
   on() { const c = this.cfg(); return c.enabled && !!c.token && this.ready(); },
-  status() { try { return JSON.parse(localStorage.getItem(this.STATUS) || '{}'); } catch (e) { return {}; } },
-  setStatus(st) { try { localStorage.setItem(this.STATUS, JSON.stringify(st)); } catch (e) {} },
+  status() { return Local.get('calfeed') || {}; },
+  setStatus(st) { Local.set('calfeed', st); },
   objectPath(c) { return `calendar/${Supa.cfg().userId}/${(c || this.cfg()).token}.ics`; },
   httpsUrl(c) { return Supa.publicUrl(this.objectPath(c)); },
   webcalUrl(c) { return this.httpsUrl(c).replace(/^https:/i, 'webcal:'); },
@@ -281,7 +281,6 @@ const CalFeed = {
 };
 /* ---------- to-do nudges: 9am, 12pm and 5pm alerts while tasks are still open ---------- */
 const Nudge = {
-  FIRED: 'hub.nudged',
   cfg() { const c = Settings.get().taskNudges || {}; return { on: c.on !== false, times: Array.isArray(c.times) && c.times.length ? c.times.slice().sort() : ['09:00', '12:00', '17:00'], mode: c.mode === 'each' ? 'each' : 'combined', scope: c.scope === 'due' ? 'due' : 'all' }; },
   set(f) { Settings.set({ taskNudges: Object.assign(this.cfg(), f) }); if (typeof CalFeed !== 'undefined') CalFeed.schedule(1500); },
   /* the to-dos still open on a given day */
@@ -315,7 +314,7 @@ const Nudge = {
   /* while the Life Hub is open: a notification at each time too */
   tick() {
     if (!Store.ready) return; const c = this.cfg(); if (!c.on) return; const date = D.today(); const now = new Date(); const mins = now.getHours() * 60 + now.getMinutes();
-    let fired = {}; try { fired = JSON.parse(localStorage.getItem(this.FIRED) || '{}'); } catch (e) {}
+    const fired = Local.get('nudged') || {};
     c.times.forEach(time => {
       const key = `${date}|${time}`; const diff = mins - D.mins(time); if (diff < 0 || diff > 3 || fired[key]) return;
       fired[key] = 1; const list = this.tasks(date); if (!list.length) return; const msg = this.summary(list, date);
@@ -324,7 +323,7 @@ const Nudge = {
       toast(`Reminder · ${msg}`, { ms: 12000 });
     });
     Object.keys(fired).forEach(k => { if (k.slice(0, 10) < D.add(date, -2)) delete fired[k]; });
-    try { localStorage.setItem(this.FIRED, JSON.stringify(fired)); } catch (e) {}
+    Local.set('nudged', fired);
   },
   start() { setInterval(() => { try { this.tick(); } catch (e) { console.warn(e); } }, 30000); setTimeout(() => { try { this.tick(); } catch (e) {} }, 4000); },
 };
@@ -414,9 +413,7 @@ Object.assign(Actions, {
 });
 async function exportIcs(items, name) { await offerDownload(`${slug(name)}.ics`, icsText(items), 'Calendar file (.ics)'); }
 async function offerDownload(filename, text, label) {
-  let dl = null; try { dl = window.claude && window.claude.use ? await claude.use('downloads') : null; } catch (e) {}
-  if (dl) { try { await dl.save({ filename, data: text }); toast('Download offered'); return; } catch (e) { if (e && e.code === 'declined') return; } }
-  if (Sync.standalone()) { try { const blob = new Blob([text], { type: filename.endsWith('.ics') ? 'text/calendar' : 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); toast(`Downloading ${filename}`); return; } catch (e) { console.warn(e); } }
+  try { const blob = new Blob([text], { type: filename.endsWith('.ics') ? 'text/calendar' : 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); toast(`Downloading ${filename}`); return; } catch (e) { console.warn(e); }
   Modal.open({ title: label || filename, html: `<p class="small muted mb">Direct downloads aren't available here, so copy this text and save it as <code>${esc(filename)}</code>.</p><textarea class="textarea" id="dlText" rows="10" readonly>${esc(text)}</textarea>`, foot: `<button class="btn" type="button" data-close>Close</button><button class="btn primary" type="button" data-act="copy" data-sel="#dlText">${icon('copy')} Copy</button>` });
 }
 

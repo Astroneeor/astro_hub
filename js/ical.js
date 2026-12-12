@@ -103,11 +103,11 @@ const ICal = (() => {
 
 /* ---------- your linked calendars (fetched on this device, read-only) ---------- */
 const ExtCal = {
-  CACHE: 'hub.extcal', busy: false, memo: {},
+  busy: false, memo: {},
   list() { return (Settings.get().extCals || []).filter(c => c && c.url); },
-  cache() { try { return JSON.parse(localStorage.getItem(this.CACHE) || '{}'); } catch (e) { return {}; } },
-  saveCache(c) { try { localStorage.setItem(this.CACHE, JSON.stringify(c)); } catch (e) { /* too big: keep in memory */ this._mem = c; } },
-  get(id) { const c = this._mem || this.cache(); return c[id] || null; },
+  cache() { return Local.get('extcal') || {}; },
+  saveCache(c) { Local.set('extcal', c); },
+  get(id) { const c = this.cache(); return c[id] || null; },
   items(from, to) {
     const out = []; const tz = D.tz();
     this.list().forEach(cal => { if (cal.hidden) return; const c = this.get(cal.id); if (!c || !c.parsed) return; const mk = cal.id + '|' + from + '|' + to + '|' + c.at + '|' + tz; if (!this.memo[mk]) { try { this.memo[mk] = ICal.expand(c.parsed, from, to, tz); } catch (e) { console.warn('calendar expand', e); this.memo[mk] = []; } } this.memo[mk].forEach(o => out.push(Object.assign({ kind: 'ext', id: cal.id + ':' + o.uid + ':' + o.date + (o.startTime || ''), baseId: cal.id, calName: cal.name || 'Apple Calendar', area: 'other', rec: o }, o))); });
@@ -124,7 +124,6 @@ const ExtCal = {
   },
   async fetchText(url) {
     const https = String(url).trim().replace(/^webcal:\/\//i, 'https://');
-    if (typeof Supa !== 'undefined' && Supa.signedIn()) return Supa.relayCalendar(https);
     try { const r = await fetch(https, { cache: 'no-store' }); if (r.ok) { const t = await r.text(); if (/BEGIN:VCALENDAR/.test(t)) return t; } } catch (e) { /* blocked by the browser (CORS) */ }
     throw new Error('This calendar can only be read through the calendar relay. Turn on Cloud sync and set up the relay (step B2).');
   },

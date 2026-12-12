@@ -6,8 +6,6 @@
 
 const RecordView = (() => {
   let cur = null;
-  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const isPhone = () => window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
   const SCHEMA_ICON = { tasks: 'tasks', projects: 'layers', notes: 'note', events: 'calendar', meetings: 'flask', experiments: 'flask', papers: 'book', goals: 'target', pieces: 'pen', hobbies: 'camera', recipes: 'utensils', transactions: 'wallet', bills: 'wallet', savings: 'wallet', accounts: 'wallet', habits: 'sun', quranStudy: 'moon', duas: 'moon' };
 
@@ -42,7 +40,7 @@ const RecordView = (() => {
     const quick = fields.filter(f => !f.more), more = fields.filter(f => f.more);
     const doc = initialDoc(s, rec, draft && draft.doc ? { __doc: draft.doc } : values);
     const font = (draft && draft.docFont) || (rec && rec.docFont) || s.docFontDefault || Settings.get().writingFont || 'sans';
-    const remembered = lsGet('hub.rvfull.' + col);
+    const remembered = Local.get('rvfull.' + col);
     const full = opts.full != null ? !!opts.full : remembered === '1';
     const label = s.label || 'Item';
     const wide = !!Settings.get().wideWriting; const ov = document.createElement('div'); ov.className = 'rv-ov' + (full ? ' full' : '') + (wide ? ' wide' : '') + (opts.focus ? ' focus' : ''); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', label);
@@ -181,7 +179,7 @@ const RecordView = (() => {
     toast(w ? 'Full width on — for all your notes' : 'Back to a centred page');
   }
   function toggleFull() {
-    if (!cur) return; cur.full = !cur.full; cur.el.classList.toggle('full', cur.full); lsSet('hub.rvfull.' + cur.col, cur.full ? '1' : '0');
+    if (!cur) return; cur.full = !cur.full; cur.el.classList.toggle('full', cur.full); Local.set('rvfull.' + cur.col, cur.full ? '1' : '0');
     const b = $('.rv-fullbtn', cur.el); if (b) { b.innerHTML = cur.full ? icon('shrink') : icon('expand'); b.setAttribute('aria-label', cur.full ? 'Exit full screen' : 'Open full screen'); b.title = cur.full ? 'Exit full screen' : 'Full screen'; }
     $$('textarea', cur.el).forEach(autogrow); Session.noteRecord();
   }

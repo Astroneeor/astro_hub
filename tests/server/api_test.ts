@@ -40,7 +40,7 @@ async function pull(u: User, cursor = '', fresh = true) {
     assert.equal(r.status, 200);
     const p = await r.json();
     for (const x of p.records) all.set(x.col + '/' + x.id, x);
-    unreadable += p.unreadable;
+    unreadable += p.unreadable.length;
     cursor = p.cursor;
     fresh = false;
     pages++;

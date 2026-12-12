@@ -66,3 +66,16 @@ test('the app reopens with the network off, and unknown files are not faked', as
   assert.ok(!kept.some((p) => /^\/(api|auth)\/|config\.json|healthz/.test(p)));
   await ctx.close();
 });
+
+test('every page opens without errors, on a phone and a laptop', async () => {
+  const { ctx, page, errors, outside } = await open();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const id of await page.evaluate(() => Object.keys(Pages))) {
+      await page.evaluate((p) => App.go(p), id);
+      assert.ok(!/This section hit an error/.test(await page.locator('#content').innerText()), id);
+    }
+  }
+  assert.deepEqual(errors, []); assert.deepEqual(outside, []);
+  await ctx.close();
+});

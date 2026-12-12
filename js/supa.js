@@ -1,184 +1,214 @@
 /* ===== supa.js ===== */
-/* Cloud sync for the standalone app: your own private Supabase database.
-   Talks to Supabase's REST endpoints directly (no extra library).
-   Every row is locked to the signed-in user by row-level security. */
+/* Saving to the account: download what changed, newest edit wins, upload what's waiting. All of it goes through
+   Station's own /api, which encrypts it. This browser only keeps a copy. Also: signing out, and the Account card. */
 'use strict';
 
 const Supa = {
-  KEY: 'hub.supa', SINCE: 'hub.supa.since',
-  timer: null, poll: null, busy: false, again: false, lastSync: 0,
-  cfg() { try { return JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { return null; } },
-  save(c) { try { localStorage.setItem(this.KEY, JSON.stringify(c)); } catch (e) {} },
-  signedIn() { const c = this.cfg(); return !!(c && c.url && c.key && c.refresh); },
-  base(c) { return c.url.trim().replace(/\/+$/, ''); },
-  async authCall(c, path, body) {
-    let r; try { r = await fetch(this.base(c) + '/auth/v1/' + path, { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
-    catch (e) { throw new Error('Could not reach Supabase. Check the Project URL and your internet connection.'); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const msg = j.error_description || j.msg || j.message || j.error || ''; const err = new Error(/invalid api key|no api key/i.test(msg) ? 'Supabase rejected the key. Copy the publishable (or anon) key again.' : /invalid login/i.test(msg) ? 'Email or password is wrong.' : /not confirmed/i.test(msg) ? 'This email is not confirmed yet. Click the link Supabase emailed you, or turn off "Confirm email" (setup step 4), then sign in.' : (msg || 'Supabase said no (' + r.status + ').')); err.status = r.status; throw err; }
-    return j;
-  },
-  setSession(c, s) { c.access = s.access_token; c.refresh = s.refresh_token; c.exp = Date.now() + (s.expires_in || 3600) * 1000; c.userId = (s.user && s.user.id) || c.userId; this.save(c); },
-  async signIn({ url, key, email, password, create }) {
-    url = (url || '').trim(); key = (key || '').trim(); email = (email || '').trim();
-    if (!/^https:\/\/.+/.test(url)) throw new Error('The Project URL should start with https:// (e.g. https://abcd1234.supabase.co).');
-    if (!key) throw new Error('Paste the publishable (or anon) key.');
-    if (!email || !password) throw new Error('Enter your email and a password.');
-    const c = { url, key, email };
-    if (create) {
-      const s = await this.authCall(c, 'signup', { email, password });
-      if (!s.access_token) throw new Error('Account created. Supabase wants the email confirmed first: click the link in the email it sent (or turn off "Confirm email", setup step 4), then tap Sign in.');
-      this.setSession(c, s);
-    } else this.setSession(c, await this.authCall(c, 'token?grant_type=password', { email, password }));
-    try { localStorage.removeItem(this.SINCE); } catch (e) {}
-    return c;
-  },
-  signOut() { const c = this.cfg(); if (c) { delete c.access; delete c.refresh; delete c.exp; this.save(c); } clearInterval(this.poll); Sync.backend = null; Sync.status = 'off'; Sync.detail = 'Signed out of cloud sync. Data stays on this device.'; SaveStatus.refresh(); bump(); },
-  async token(force) {
-    const c = this.cfg(); if (!c || !c.refresh) throw Object.assign(new Error('Signed out'), { signedOut: true });
-    if (!force && c.access && c.exp - 60000 > Date.now()) return c.access;
-    try { this.setSession(c, await this.authCall(c, 'token?grant_type=refresh_token', { refresh_token: c.refresh })); return c.access; }
-    catch (e) { if (e.status === 400 || e.status === 401) { this.signOut(); throw Object.assign(new Error('Your sign-in expired. Sign in again under Settings → Cloud sync.'), { signedOut: true }); } throw e; }
-  },
-  async rest(method, pathQuery, body, prefer) {
-    const c = this.cfg();
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const tok = await this.token(attempt > 0);
-      const headers = { apikey: c.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }; if (prefer) headers.Prefer = prefer;
-      let r; try { r = await fetch(this.base(c) + '/rest/v1/' + pathQuery, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); }
-      catch (e) { throw new Error('Offline or Supabase unreachable — changes are kept on this device and sent later.'); }
+  MAX_RECORD: 4 * 1024 * 1024, SPACE: 1024 * 1024 * 1024,
+  userId: '', cursor: '', complete: false, unreadable: new Set(), refused: new Map(), lastSync: 0, usage: null,
+  running: null, next: null, timer: null, poll: null, stopped: false,
+  get busy() { return !!this.running; },
+
+  /* what this browser remembers about the last download */
+  open(userId, meta) { this.userId = userId; if (meta) { this.cursor = meta.cursor; this.complete = meta.complete; this.unreadable = new Set(meta.unreadable); this.lastSync = meta.lastSync || 0; } },
+  meta() { return { cursor: this.cursor, complete: this.complete, unreadable: Array.from(this.unreadable), lastSync: this.lastSync }; },
+
+  /* One request to the server, only ever with this account's own sign-in. */
+  async api(method, path, body) {
+    const raw = body instanceof Blob;
+    for (let attempt = 0; ; attempt++) {
+      if (this.stopped) throw Object.assign(new Error('Signed out'), { signedOut: true });
+      const tok = await Account.token(attempt > 0, this.userId);
+      let r; try { r = await fetch('/api' + path, { method, headers: Object.assign({ Authorization: 'Bearer ' + tok }, body ? { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' } : {}), body: raw ? body : body && JSON.stringify(body), cache: 'no-store' }); }
+      catch (e) { throw Object.assign(new Error('You’re offline, or Station can’t be reached.'), { offline: true }); }
+      if (r.ok) return r;
       if (r.status === 401 && attempt === 0) continue;
-      if (!r.ok) { const j = await r.json().catch(() => ({})); const msg = j.message || j.hint || ('HTTP ' + r.status); throw new Error(/relation .*records.* does not exist|Could not find the table/i.test(msg) ? 'The "records" table is missing. Run the setup SQL (step 3) in Supabase.' : msg); }
-      return r.status === 204 ? null : r.json().catch(() => null);
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { Account.show('expired'); throw Object.assign(new Error('Your sign-in has expired. Sign in again.'), { signedOut: true }); }
+      throw Object.assign(new Error(j.error || 'Station isn’t answering right now.'), { status: r.status, code: j.code });
     }
   },
-  /* Storage (for the Apple Calendar link) */
-  publicUrl(path) { return this.base(this.cfg()) + '/storage/v1/object/public/' + path; },
-  async storage(method, path, body, headers = {}) {
-    const c = this.cfg();
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const tok = await this.token(attempt > 0);
-      let r; try { r = await fetch(this.base(c) + '/storage/v1/object/' + path, { method, headers: Object.assign({ apikey: c.key, Authorization: 'Bearer ' + tok }, headers), body, cache: 'no-store' }); }
-      catch (e) { throw new Error('Offline or Supabase unreachable — the calendar link updates when you are back online.'); }
-      const j = r.ok ? null : await r.json().catch(() => ({}));
-      const msg = j ? String(j.message || j.error || ('HTTP ' + r.status)) : '';
-      if (!r.ok && attempt === 0 && (r.status === 401 || /jwt|token.*expired/i.test(msg))) continue;
-      if (!r.ok) throw new Error(/bucket not found/i.test(msg) ? 'The "calendar" bucket is missing in Supabase. Run calendar-feed.sql (step A1).' : /row-level security|policy|unauthori[sz]ed/i.test(msg) ? 'Supabase blocked the upload. Run calendar-feed.sql (step A1) in the SQL Editor.' : msg);
-      return true;
-    }
-  },
-  upload(path, text, type) { return this.storage('POST', path, text, { 'Content-Type': type, 'x-upsert': 'true', 'cache-control': 'max-age=300' }); },
-  removeObject(path) { return this.storage('DELETE', path); },
-  /* Reads a calendar link through your own Supabase relay (browsers can't read iCloud links directly). */
-  async relayCalendar(url) {
-    const c = this.cfg();
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const tok = await this.token(attempt > 0);
-      let r; try { r = await fetch(this.base(c) + '/functions/v1/calendar-proxy', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ url }), cache: 'no-store' }); }
-      catch (e) { throw new Error('Could not reach the calendar relay. Check your connection, or set it up (step B1).'); }
-      const t = await r.text();
-      if (r.status === 404) throw new Error('The calendar relay is not set up yet (step B1).');
-      if (r.status === 401 && attempt === 0 && !/sign in/i.test(t)) continue;
-      if (r.status === 401) throw new Error(/sign in/i.test(t) ? 'Your sign-in expired. Sign in again under Settings → Cloud sync.' : 'The relay refused the request. In Supabase → Edge Functions → calendar-proxy → Settings, turn off "Verify JWT" and save.');
-      if (!r.ok) throw new Error((t || '').slice(0, 200) || 'Relay error ' + r.status);
-      if (!/BEGIN:VCALENDAR/.test(t)) throw new Error('That link did not return a calendar.');
-      return t;
-    }
-  },
+
   async pull() {
-    let since = ''; try { since = localStorage.getItem(this.SINCE) || ''; } catch (e) {}
-    let offset = 0, newest = since, applied = 0;
+    let applied = 0, fresh = '&fresh=1';
     for (;;) {
-      const filter = since ? '&synced_at=gt.' + encodeURIComponent(new Date(Date.parse(since) - 5000).toISOString()) : '';
-      const rows = await this.rest('GET', `records?select=col,id,data,updated_at,synced_at${filter}&order=synced_at.asc,id.asc&limit=500&offset=${offset}`);
-      (rows || []).forEach(row => {
-        const r = row.data; if (!r || !r.col || !r.id) return;
-        const local = Store.raw(r.col, r.id);
-        if (!local || (r.updatedAt || 0) > (local.updatedAt || 0)) { Store.applyRemote(r); applied++; }
-        else if ((r.updatedAt || 0) === (local.updatedAt || 0)) Store.dirty.delete(Store.key(r.col, r.id));
-        if (!newest || row.synced_at > newest) newest = row.synced_at;
-      });
-      if (!rows || rows.length < 500) break; offset += 500;
+      const page = await (await this.api('GET', `/records?cursor=${encodeURIComponent(this.cursor)}${fresh}`)).json(); fresh = '';
+      if (this.stopped) return applied;
+      const use = page.records.filter(r => { const have = Store.raw(r.col, r.id); return !have || (r.updatedAt || 0) > (have.updatedAt || 0); });
+      use.forEach(r => { Store.applyRemote(r); if (r.col === 'files' && r.deleted) FileBlobs.del(r.id).catch(() => {}); });
+      applied += use.length; page.unreadable.forEach(id => this.unreadable.add(id));
+      this.cursor = page.cursor; if (!page.more) { this.complete = true; this.lastSync = Date.now(); }
+      if (Store.local === 'ok') await IDB.putRemote(use, this.meta()).catch(e => console.warn('local copy', e && e.name));
+      if (!page.more) return applied;
     }
-    if (newest) try { localStorage.setItem(this.SINCE, newest); } catch (e) {}
-    return applied;
   },
+
   async push() {
-    const c = this.cfg(); const keys = Array.from(Store.dirty); if (!keys.length) return 0;
-    let batch = [], size = 0, sent = 0;
-    const flush = async () => { if (!batch.length) return; await this.rest('POST', 'records?on_conflict=user_id,col,id', batch.map(b => b.row), 'resolution=merge-duplicates,return=minimal'); batch.forEach(b => Store.dirty.delete(b.key)); sent += batch.length; batch = []; size = 0; };
-    for (const key of keys) {
-      const i = key.indexOf('/'); const rec = Store.raw(key.slice(0, i), key.slice(i + 1));
-      if (!rec) { Store.dirty.delete(key); continue; }
-      const row = { user_id: c.userId, col: rec.col, id: rec.id, data: rec, updated_at: rec.updatedAt || 0 };
-      const n = JSON.stringify(row).length;
-      if (size + n > 1500000) await flush();
-      batch.push({ key, row }); size += n;
-      if (batch.length >= 200) await flush();
+    let batch = [], size = 0;
+    const flush = async () => {
+      if (!batch.length) return; const sending = batch; batch = []; size = 0;
+      const { saved, rejected } = await (await this.api('POST', '/records', { records: sending })).json();
+      const was = new Map(sending.map(r => [Store.key(r.col, r.id), r.updatedAt])); const done = [];
+      saved.forEach(s => {
+        const key = Store.key(s.col, s.id), sentAt = was.get(key), now = Store.raw(s.col, s.id);
+        done.push({ key, sentAt, savedAt: s.updatedAt });
+        if (now && now.updatedAt === sentAt) { now.updatedAt = s.updatedAt; Store.dirty.delete(key); } // edited since: stays waiting
+      });
+      rejected.forEach(r => { const key = Store.key(r.col, r.id); this.refused.set(key, was.get(key)); });
+      if (Store.local === 'ok' && !this.stopped) await IDB.sent(done).catch(() => {});
+    };
+    for (const key of Array.from(Store.dirty)) {
+      const i = key.indexOf('/'); const rec = Store.raw(key.slice(0, i), key.slice(i + 1)); if (!rec) { Store.dirty.delete(key); continue; }
+      if (this.refused.get(key) === rec.updatedAt) continue;
+      const n = new Blob([JSON.stringify(rec)]).size; if (n > this.MAX_RECORD) { this.refused.set(key, rec.updatedAt); continue; }
+      if (batch.length >= 200 || size + n > 1500000) await flush();
+      batch.push(rec); size += n;
     }
     await flush();
-    this.saveDirty();
-    return sent;
   },
-  saveDirty() { if (Store.local === 'ok') IDB.metaPut('dirty', Array.from(Store.dirty)).catch(() => {}); else if (Store.local === 'ls') try { localStorage.setItem('hub.dirty', JSON.stringify(Array.from(Store.dirty))); } catch (e) {} },
-  async sync(opts = {}) {
-    if (!this.signedIn()) return;
-    if (this.busy) { this.again = true; return; }
-    this.busy = true; Sync.status = 'syncing'; SaveStatus.refresh();
+
+  /* Resolves when a sync that started after this call has finished. Never throws: problems show in Sync.status. */
+  sync(opts = {}) {
+    if (this.stopped) return Promise.resolve();
+    if (this.running) return this.next || (this.next = this.running.then(() => { this.next = null; return this.sync(opts); }));
+    return (this.running = this._sync(opts).finally(() => { this.running = null; }));
+  },
+  async _sync(opts) {
+    clearTimeout(this.timer); Sync.status = 'syncing'; SaveStatus.refresh();
     try {
       const applied = await this.pull();
-      try { if (typeof H75 !== 'undefined') H75.applyRoutine(); } catch (e) { console.warn(e); }
-      try { if (typeof migrateProjectDocs !== 'undefined') migrateProjectDocs(); } catch (e) { console.warn(e); }
-      try { if (typeof Files !== 'undefined') setTimeout(() => Files.pushAll(), 2000); } catch (e) {}
+      try { H75.applyRoutine(); migrateProjectDocs(); } catch (e) { console.warn(e); }
       await this.push();
-      Sync.status = 'synced'; Sync.detail = ''; this.lastSync = Date.now();
+      const stuck = Array.from(Store.dirty).filter(k => this.refused.has(k)).length;
+      if (stuck) { Sync.status = 'error'; Sync.detail = `${plural(stuck, 'item is', 'items are')} too big to save to your account (over 4 MB). A smaller photo usually fixes it.`; }
+      else { Sync.status = 'synced'; Sync.detail = ''; }
       if (applied) { bump(); if (opts.announce) toast(`Updated ${plural(applied, 'item')} from your other devices`); }
+      if (Store.dirty.size > stuck) this.schedule();
+      Files.pushAll().catch(e => console.warn('files', e && e.name));
     } catch (e) {
-      console.warn('cloud sync', e); Sync.status = e.signedOut ? 'off' : 'error'; Sync.detail = e.message || 'Sync failed; changes are kept on this device.';
-      if (!e.signedOut) { clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), 30000); }
+      Sync.status = e.signedOut ? 'off' : 'error'; Sync.detail = e.message || 'Couldn’t save to your account.';
+      if (!e.signedOut && !e.offline) console.warn('sync', e.code || e.name);
+      if (!e.signedOut && !this.stopped) this.timer = setTimeout(() => this.sync(), 30000);
     }
-    this.busy = false; SaveStatus.refresh();
-    if (this.again) { this.again = false; this.schedule(); }
+    SaveStatus.refresh(); this.drawCard();
   },
-  schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), 1200); },
+  schedule() { if (this.stopped || !this.userId) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), 1200); },
+
   start() {
-    Sync.backend = 'supa';
     this.sync({ announce: true });
-    clearInterval(this.poll);
     this.poll = setInterval(() => { if (!document.hidden) this.sync({ announce: true }); }, 60000);
-    if (!this._vis) { this._vis = true; document.addEventListener('visibilitychange', () => { if (!document.hidden && Sync.backend === 'supa') this.sync({ announce: true }); }); window.addEventListener('online', () => { if (Sync.backend === 'supa') this.sync(); }); }
+    window.addEventListener('online', () => this.sync());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { if (Store.dirty.size) setTimeout(() => this.sync(), 0); return; } // send before the phone puts the app to sleep
+      this.checkUser(); this.sync({ announce: true });
+    });
+    window.addEventListener('storage', e => { if (e.key === 'station.session' || e.key === null) this.checkUser(); });
+    if (this.chan) this.chan.onmessage = e => {
+      if (e.data.userId !== this.userId) return;
+      if (e.data.type === 'flush') saveOpenEditors();
+      if (e.data.type === 'bye') { this.stop(); location.replace('/'); }
+    };
   },
+  chan: 'BroadcastChannel' in window ? new BroadcastChannel('station') : null,
+  tell(type) { if (this.chan) this.chan.postMessage({ type, userId: this.userId }); },
+  /* Another tab may have signed out, or signed someone else in. */
+  checkUser() {
+    if (this.stopped) return; const s = Account.session();
+    if (s && s.userId !== this.userId) { saveOpenEditors(); Session.write(); setTimeout(() => { this.stop(); location.replace('/'); }, 200); }
+    else if (!s && $('#account').hidden) Account.show('expired');
+  },
+  /* From here on this page neither sends nor stores anything. */
+  stop() { this.stopped = true; clearTimeout(this.timer); clearInterval(this.poll); Local.stop(); IDB.stop(); FileBlobs.stop(); },
+
+  async loadUsage() {
+    try { this.usage = (await (await this.api('GET', '/usage')).json()).fileBytes; this.drawCard(); } catch (e) { /* shown as unknown */ }
+  },
+  drawCard() { const el = $('#accountCard'); if (el) el.outerHTML = accountCard(); },
 };
 
-/* ---------- Settings card ---------- */
-Object.assign(Actions, {
-  async supaConnect(d) {
-    const v = id => (document.getElementById(id) || {}).value || '';
-    const btns = $$('[data-act="supaConnect"]'); btns.forEach(b => b.disabled = true);
-    const msg = $('#supaMsg'); if (msg) { msg.className = 'notice'; msg.textContent = d.create ? 'Creating your account…' : 'Signing in…'; msg.hidden = false; }
-    try {
-      await Supa.signIn({ url: v('supaUrl'), key: v('supaKey'), email: v('supaEmail'), password: v('supaPass'), create: d.create === '1' });
-      Object.keys(Store.data).forEach(c => Store.all(c, { deleted: true }).forEach(r => Store.dirty.add(Store.key(r.col, r.id))));
-      Supa.start(); toast('Cloud sync is on'); bump();
-    } catch (e) { if (msg) { msg.className = 'notice warn'; msg.textContent = e.message; msg.hidden = false; } }
-    btns.forEach(b => b.disabled = false);
-  },
-  supaSyncNow() { Supa.sync({ announce: true }).then(() => { if (Sync.status === 'synced') toast('Synced'); bump(); }); },
-  async supaSignOut() { const ok = await confirmDialog({ title: 'Turn off cloud sync on this device?', text: 'Your data stays on this device and in your Supabase database. Other devices keep syncing.', confirmLabel: 'Sign out', danger: false }); if (ok) Supa.signOut(); },
-});
-function supaCard() {
-  if (!Sync.standalone()) return '';
-  const c = Supa.cfg() || {};
-  if (Supa.signedIn()) {
-    const when = Supa.lastSync ? new Date(Supa.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—';
-    return `<div class="card stack"><h3>Cloud sync</h3><div class="notice ${Sync.status === 'error' ? 'warn' : 'ok'}">${Sync.status === 'error' ? esc(Sync.detail) : `On. Signed in as <strong>${esc(c.email || '')}</strong>. Every device signed in with this account shows the same data.`}</div><div class="small muted">Last synced: ${esc(when)} · checks when you open the app and every minute while it's open.</div><div class="row"><button class="btn" type="button" data-act="supaSyncNow">${icon('refresh')} Sync now</button><button class="btn ghost" type="button" data-act="supaSignOut">Sign out on this device</button></div></div>`;
-  }
-  return `<div class="card stack"><h3>Cloud sync</h3><p class="small muted">Connect your own free Supabase database so your phone and laptop show the same data. Fill this in once on each device.</p>
-    <div class="form-grid"><div class="field span"><label for="supaUrl">Project URL</label><input class="input" id="supaUrl" value="${esc(c.url || '')}" placeholder="https://abcd1234.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-    <div class="field span"><label for="supaKey">Publishable key (or anon key)</label><input class="input" id="supaKey" value="${esc(c.key || '')}" placeholder="sb_publishable_… or eyJhbGci…" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-    <div class="field"><label for="supaEmail">Email</label><input class="input" id="supaEmail" type="email" value="${esc(c.email || '')}" autocomplete="username" autocapitalize="off"></div>
-    <div class="field"><label for="supaPass">Password</label><input class="input" id="supaPass" type="password" autocomplete="current-password"></div></div>
-    <div class="notice" id="supaMsg" hidden></div>
-    <div class="row"><button class="btn primary" type="button" data-act="supaConnect" data-create="0">Sign in</button><button class="btn" type="button" data-act="supaConnect" data-create="1">Create account (first device only)</button></div></div>`;
-}
+/* write out whatever is being typed in an open note or record */
+function saveOpenEditors() { try { RecordView.flush(); } catch (e) {} try { Space.flushAll(); } catch (e) {} }
 
+const SignOut = {
+  busy: null,
+  run() { return this.busy || (this.busy = this._run().finally(() => { this.busy = null; })); },
+  async waiting() { return Store.dirty.size + (await Files.unsent()).length + (Local.get('fileDeletes') || []).length; },
+  async _run() {
+    saveOpenEditors(); Supa.tell('flush'); await new Promise(r => setTimeout(r, 400)); // other tabs save what's being typed there
+    for (;;) {
+      try { await Store.adopt(); } catch (e) {}
+      const h = toastBusy('Saving the last changes…');
+      await Supa.sync(); if (Sync.status === 'synced') await Files.pushAll({ retry: true }).catch(() => {}); if (Store.dirty.size && Sync.status === 'synced') await Supa.sync();
+      h.remove();
+      const n = await this.waiting(); if (!n) break;
+      const choice = await this.ask(n); if (choice === 'cancel') return 'cancelled'; if (choice === 'anyway') break;
+    }
+    await this.leave(); return 'done';
+  },
+  ask(n) {
+    return new Promise(res => {
+      let choice = 'cancel';
+      const h = Modal.open({ title: 'Some changes aren’t saved to your account yet', size: 'narrow', html: `<p>${esc(plural(n, 'change is', 'changes are'))} only on this device. ${esc(Sync.detail || '')}</p><p class="small muted">Signing out now deletes them. A backup keeps your entries, but not attached files.</p>`,
+        foot: `<button class="btn" type="button" data-so="cancel">Cancel</button><button class="btn" type="button" data-so="export">Export a backup</button><button class="btn danger" type="button" data-so="anyway">Sign out anyway</button><button class="btn primary" type="button" data-so="again">Try again</button>` });
+      const close = h.close; h.close = () => { close(); res(choice); };
+      h.el.addEventListener('click', e => { const b = e.target.closest('[data-so]'); if (!b) return; if (b.dataset.so === 'export') return Actions.exportData(); choice = b.dataset.so; h.close(); });
+    });
+  },
+  /* Remove this account from the browser. */
+  async leave() {
+    const me = Supa.userId; Supa.stop(); Supa.tell('bye');
+    await Promise.all([Account.signOut(), this.wipe(me)]);
+    location.replace('/'); await new Promise(() => {});
+  },
+  async wipe(userId) {
+    await Promise.all([IDB.destroy(userId), FileBlobs.destroy(userId)]); Local.forget(userId);
+    this.remember(this.known().filter(x => x !== userId));
+  },
+  /* accounts that have a copy in this browser */
+  known() { try { const l = JSON.parse(localStorage.getItem('station.accounts') || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } },
+  remember(list) { try { if (list.length) localStorage.setItem('station.accounts', JSON.stringify(list)); else localStorage.removeItem('station.accounts'); } catch (e) {} },
+  othersWaiting: false,
+  /* Someone else's sign-in expired here: keep their copy only if it holds something unsent. */
+  async others() {
+    const all = this.known(); if (!all.includes(Supa.userId)) this.remember(all.concat(Supa.userId));
+    for (const id of all.filter(x => x !== Supa.userId)) {
+      let unsent = true; // if it can't be read, don't delete it
+      try { const rows = await IDB.rowsOf(id); const blobs = new Set(await FileBlobs.idsOf(id)); unsent = rows.some(r => r.dirty || (r.rec.col === 'files' && r.rec.status === 'local' && !r.rec.deleted && blobs.has(r.rec.id))); } catch (e) {}
+      if (unsent) this.othersWaiting = true; else await this.wipe(id);
+    }
+    if (this.othersWaiting) { toast('Another account has unsent changes on this device.', { ms: 12000 }); Supa.drawCard(); }
+  },
+};
+function toastBusy(text) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = text; $('#toasts').appendChild(el); return el; }
+
+/* ---------- Settings: Account card ---------- */
+function accountCard() {
+  const s = Account.session() || {}; const bad = Supa.unreadable.size;
+  const when = Supa.lastSync ? new Date(Supa.lastSync).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not yet';
+  const note = Sync.status === 'error' ? `<div class="notice warn">${esc(Sync.detail)} ${Store.local === 'ok' ? 'Your changes are kept on this device until then.' : ''}</div>` : '';
+  return `<div class="card stack" id="accountCard"><h3>Account</h3><p>Signed in as <strong>${esc(s.email || '')}</strong></p>${note}
+    ${bad ? `<div class="notice warn">${esc(plural(bad, 'item'))} can’t be read, so ${bad === 1 ? 'it isn’t' : 'they aren’t'} shown. Nothing was deleted. Tell Neeor, who runs this Station.</div>` : ''}
+    ${SignOut.othersWaiting ? '<div class="notice">Another account has unsent changes on this device. They’re kept until that person signs in again.</div>' : ''}
+    <div class="small muted">Last synced: ${esc(when)}<br>Files: ${Supa.usage == null ? '—' : esc(Files.size(Supa.usage))} of 1 GB used</div>
+    <div class="row"><button class="btn" type="button" data-act="syncNow">${icon('refresh')} Sync now</button><button class="btn" type="button" data-act="signOut">Sign out</button></div>
+    <div class="sep"></div><div class="row between"><span class="small muted">Delete your account and everything in it</span><button class="btn sm danger" type="button" data-act="accountDelete">Delete account</button></div></div>`;
+}
+Object.assign(Actions, {
+  async syncNow() {
+    if (Supa.unreadable.size) { Supa.unreadable.clear(); Supa.cursor = ''; } // look at everything again
+    Supa.refused.clear(); await Supa.sync(); Supa.loadUsage(); toast(Sync.status === 'synced' ? 'Synced' : Sync.detail);
+  },
+  signOut() { return SignOut.run(); },
+  accountDelete() {
+    const email = (Account.session() || {}).email || '';
+    const h = Modal.open({ title: 'Delete your account?', size: 'narrow', html: `<div class="stack"><p>This permanently deletes your account, every item and every file, on all your devices. It can’t be undone. Export a backup first if you might want anything back.</p><div class="field"><label for="delEmail">Type <strong>${esc(email)}</strong> to confirm</label><input class="input" id="delEmail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="notice warn" id="delMsg" role="alert" hidden></div></div>`,
+      foot: '<button class="btn" type="button" data-close>Cancel</button><button class="btn danger" type="button" id="delGo" disabled>Delete my account</button>' });
+    const input = $('#delEmail', h.el), go = $('#delGo', h.el);
+    input.addEventListener('input', () => { go.disabled = input.value.trim().toLowerCase() !== email.toLowerCase(); });
+    go.onclick = async () => {
+      go.disabled = true;
+      try { await Supa.api('DELETE', '/account'); } catch (e) { const m = $('#delMsg', h.el); m.textContent = `${e.message} Your account was not deleted.`; m.hidden = false; go.disabled = false; return; }
+      await SignOut.leave();
+    };
+  },
+});

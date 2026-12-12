@@ -65,39 +65,61 @@ const D = {
 };
 
 /* ---------------- IndexedDB (local persistence) ---------------- */
-const IDB = (() => {
-  let dbp = null, broken = false;
-  function open() {
-    if (dbp) return dbp;
-    dbp = new Promise((res, rej) => {
-      try {
-        if (!window.indexedDB) return rej(new Error('no idb'));
-        const r = indexedDB.open('saahim-life-hub', 1);
-        r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('records')) db.createObjectStore('records', { keyPath: 'key' }); if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' }); };
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-        r.onblocked = () => rej(new Error('blocked'));
-      } catch (e) { rej(e); }
-    });
-    dbp.catch(() => { broken = true; });
-    return dbp;
-  }
-  async function tx(store, mode, fn) {
-    const db = await open();
-    return new Promise((res, rej) => {
-      const t = db.transaction(store, mode); const s = t.objectStore(store); const req = fn(s);
-      t.oncomplete = () => res(req && 'result' in req ? req.result : undefined);
-      t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
-    });
-  }
+/* Small settings kept in this browser for one account (the page you were on, reminders already shown…).
+   Things about the device itself, like the theme, are kept under plain "station." names instead. */
+const Local = {
+  id: '',
+  use(userId) { this.id = userId; },
+  stop() { this.id = ''; }, // after signing out, a late save must not write anything back
+  name(k) { return `station.u.${this.id}.${k}`; },
+  get(k) { if (!this.id) return null; try { return JSON.parse(localStorage.getItem(this.name(k)) || 'null'); } catch (e) { return null; } },
+  set(k, v) { if (this.id) try { localStorage.setItem(this.name(k), JSON.stringify(v)); } catch (e) {} },
+  remove(k) { if (this.id) try { localStorage.removeItem(this.name(k)); } catch (e) {} },
+  forget(userId) { try { Object.keys(localStorage).filter(k => k.startsWith(`station.u.${userId}.`)).forEach(k => localStorage.removeItem(k)); } catch (e) {} },
+};
+
+/* One IndexedDB database that belongs to one account. Closing is final for this page: nothing can reopen it. */
+function accountDb(prefix, upgrade) {
+  let dbp = null;
+  const closed = () => Promise.reject(new Error('storage closed'));
+  const open = name => new Promise((res, rej) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => upgrade(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); res(r.result); }; // lets another tab delete it
+  });
   return {
-    get broken() { return broken; },
-    getAll: () => tx('records', 'readonly', s => s.getAll()),
-    put: rec => tx('records', 'readwrite', s => s.put(rec)),
-    del: key => tx('records', 'readwrite', s => s.delete(key)),
-    clear: () => tx('records', 'readwrite', s => s.clear()),
-    metaGet: async key => { const r = await tx('meta', 'readonly', s => s.get(key)); return r ? r.value : undefined; },
-    metaPut: (key, value) => tx('meta', 'readwrite', s => s.put({ key, value })),
+    use(userId) { dbp = open(prefix + userId); dbp.catch(() => {}); },
+    stop() { const old = dbp; dbp = closed(); dbp.catch(() => {}); if (old) old.then(d => d.close(), () => {}); },
+    /* fn gets the transaction; resolves with what fn's request found, once everything is really saved */
+    async tx(stores, mode, fn) {
+      if (!dbp) throw new Error('no account');
+      const d = await dbp;
+      return new Promise((res, rej) => { const t = d.transaction(stores, mode); const out = fn(t); t.oncomplete = () => res(out && 'result' in out ? out.result : out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted')); });
+    },
+    destroy: userId => new Promise(res => { try { const r = indexedDB.deleteDatabase(prefix + userId); r.onsuccess = r.onerror = () => res(); setTimeout(res, 3000); } catch (e) { res(); } }),
+    /* look inside another account's database without switching to it */
+    async peek(userId, stores, fn) { const d = await open(prefix + userId); try { return await new Promise((res, rej) => { const t = d.transaction(stores, 'readonly'); const out = fn(t); t.oncomplete = () => res(out.result); t.onerror = () => rej(t.error); }); } finally { d.close(); } },
+  };
+}
+/* Each row is { key, rec, dirty }. "dirty" (not sent yet) sits on the row itself, so tabs can't overwrite each other's list. */
+const IDB = (() => {
+  const db = accountDb('station-', d => { d.createObjectStore('records', { keyPath: 'key' }); d.createObjectStore('meta', { keyPath: 'key' }); });
+  const key = r => r.col + '/' + r.id;
+  return {
+    use: db.use, stop: db.stop, destroy: db.destroy,
+    all: () => db.tx('records', 'readonly', t => t.objectStore('records').getAll()),
+    rowsOf: userId => db.peek(userId, 'records', t => t.objectStore('records').getAll()),
+    put: rec => db.tx('records', 'readwrite', t => { t.objectStore('records').put({ key: key(rec), rec, dirty: 1 }); }),
+    /* a page of records from the server, with the place it ends; a newer unsent copy is left alone */
+    putRemote: (recs, meta) => db.tx(['records', 'meta'], 'readwrite', t => {
+      const st = t.objectStore('records');
+      recs.forEach(rec => { const g = st.get(key(rec)); g.onsuccess = () => { const have = g.result; if (!have || (have.rec.updatedAt || 0) <= (rec.updatedAt || 0)) st.put({ key: key(rec), rec, dirty: 0 }); }; });
+      t.objectStore('meta').put({ key: 'sync', value: meta });
+    }),
+    /* sent: clear the mark, but only if this is still the version that was sent */
+    sent: list => db.tx('records', 'readwrite', t => { const st = t.objectStore('records'); list.forEach(x => { const g = st.get(x.key); g.onsuccess = () => { const have = g.result; if (have && have.rec.updatedAt === x.sentAt) st.put({ key: x.key, rec: Object.assign({}, have.rec, { updatedAt: x.savedAt }), dirty: 0 }); }; }); }),
+    meta: async () => { const r = await db.tx('meta', 'readonly', t => t.objectStore('meta').get('sync')); return r ? r.value : null; },
+    setMeta: value => db.tx('meta', 'readwrite', t => { t.objectStore('meta').put({ key: 'sync', value }); }),
   };
 })();
 
@@ -109,34 +131,26 @@ const Store = {
   get(c, id) { const r = this.col(c).get(id); return r && !r.deleted ? r : null; },
   raw(c, id) { return this.col(c).get(id) || null; },
   key(c, id) { return c + '/' + id; },
+  /* Opens this account's saved copy. Without one (private windows) the app still works, straight from the server. */
   async load() {
-    const timeout = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('storage timeout')), ms));
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('storage timeout')), 8000));
+    let meta = null;
     try {
-      const rows = await Promise.race([IDB.getAll(), timeout(4000)]);
-      rows.forEach(row => { const r = row.rec; if (r && r.col && r.id) this.col(r.col).set(r.id, r); });
-      const dirty = await Promise.race([IDB.metaGet('dirty'), timeout(2000)]); if (Array.isArray(dirty)) dirty.forEach(k => this.dirty.add(k));
-      this.local = 'ok';
-    } catch (e) {
-      console.warn('IndexedDB unavailable, falling back to localStorage', e);
-      try { const raw = localStorage.getItem('hub.records'); if (raw) JSON.parse(raw).forEach(r => { if (r && r.col && r.id) this.col(r.col).set(r.id, r); }); const d = localStorage.getItem('hub.dirty'); if (d) JSON.parse(d).forEach(k => this.dirty.add(k)); localStorage.setItem('hub.probe', '1'); this.local = 'ls'; }
-      catch (e2) { console.warn('No persistent storage', e2); this.local = 'none'; }
-    }
-    this.ready = true;
+      const rows = await Promise.race([Promise.all([IDB.meta(), IDB.all()]), timeout]);
+      meta = rows[0]; this.take(rows[1]); this.local = 'ok';
+    } catch (e) { console.warn('no local copy', e && e.name); this.local = 'none'; }
+    this.ready = true; return meta;
   },
-  _lsTimer: null,
-  _persist(rec) {
-    if (this.local === 'ok') {
-      IDB.put({ key: this.key(rec.col, rec.id), rec }).catch(e => { console.warn(e); this.local = 'error'; SaveStatus.refresh(); });
-      IDB.metaPut('dirty', Array.from(this.dirty)).catch(() => {});
-    } else if (this.local === 'ls') {
-      clearTimeout(this._lsTimer);
-      this._lsTimer = setTimeout(() => { try { const all = []; Object.keys(this.data).forEach(c => this.data[c].forEach(r => all.push(r))); localStorage.setItem('hub.records', JSON.stringify(all)); localStorage.setItem('hub.dirty', JSON.stringify(Array.from(this.dirty))); } catch (e) { console.warn(e); this.local = 'error'; SaveStatus.refresh(); } }, 300);
-    }
-  },
+  take(rows) { rows.forEach(({ key, rec, dirty }) => { const have = this.raw(rec.col, rec.id); if (!have || (rec.updatedAt || 0) > (have.updatedAt || 0)) { this.col(rec.col).set(rec.id, rec); if (dirty) this.dirty.add(key); } }); },
+  /* unsent edits another tab left in the saved copy */
+  async adopt() { if (this.local === 'ok') this.take((await IDB.all()).filter(r => r.dirty)); },
+  _persist(rec) { if (this.local === 'ok') IDB.put(rec).catch(e => { if (!Local.id) return; console.warn('local copy', e && e.name); this.local = 'error'; SaveStatus.refresh(); }); },
+  /* always later than the version it replaces, even if that one came from a device with a fast clock */
+  _now(old) { return Math.max(Date.now(), ((old && old.updatedAt) || 0) + 1); },
   put(c, rec, opts = {}) {
     rec = Object.assign({}, rec); rec.col = c; rec.id = rec.id || uid();
     if (!rec.createdAt) rec.createdAt = Date.now();
-    rec.updatedAt = opts.keepTime && rec.updatedAt ? rec.updatedAt : Date.now();
+    rec.updatedAt = opts.keepTime && rec.updatedAt ? rec.updatedAt : this._now(this.raw(c, rec.id));
     delete rec.deleted;
     this.col(c).set(rec.id, rec);
     this.dirty.add(this.key(c, rec.id)); this._persist(rec);
@@ -147,19 +161,13 @@ const Store = {
   patch(c, id, fields, opts) { const r = this.raw(c, id); if (!r) return null; return this.put(c, Object.assign({}, r, fields), opts); },
   remove(c, id, opts = {}) {
     const r = this.raw(c, id); if (!r) return null;
-    const dead = Object.assign({}, r, { deleted: true, updatedAt: Date.now() });
+    const dead = Object.assign({}, r, { deleted: true, updatedAt: this._now(r) });
     this.col(c).set(id, dead); this.dirty.add(this.key(c, id)); this._persist(dead);
     if (!opts.silent) { Sync.schedule(); SaveStatus.saving(); bump(); }
     this.listeners.forEach(fn => { try { fn(c, dead); } catch (e) {} });
     return r;
   },
-  applyRemote(rec) {
-    if (!rec || !rec.col || !rec.id) return;
-    this.col(rec.col).set(rec.id, rec);
-    this.dirty.delete(this.key(rec.col, rec.id));
-    this._persist(rec);
-  },
-  async wipe() { this.data = {}; this.dirty.clear(); try { await IDB.clear(); await IDB.metaPut('dirty', []); } catch (e) {} try { localStorage.removeItem('hub.records'); localStorage.removeItem('hub.dirty'); } catch (e) {} },
+  applyRemote(rec) { this.col(rec.col).set(rec.id, rec); this.dirty.delete(this.key(rec.col, rec.id)); },
   single(name) { return this.get('singles', name) || { col: 'singles', id: name }; },
   setSingle(name, fields, opts) { const cur = this.single(name); return this.put('singles', Object.assign({}, cur, fields, { id: name }), opts); },
 };
@@ -171,77 +179,11 @@ const Settings = {
   set(fields) { Store.setSingle('settings', Object.assign({}, Store.single('settings'), fields)); },
 };
 
-/* ---------------- Sync: private per-user cloud store (claude.ai db capability) ---------------- */
+/* ---------------- Sync: how saving to the account is going (the work is in supa.js) ---------------- */
 const Sync = {
-  backend: null, coll: null, status: 'off', detail: '', pushing: false, timer: null, unsub: null, started: false,
-  standalone() { return !(window.claude && window.claude.use); },
-  async init() {
-    if (this.standalone()) { if (typeof Supa !== 'undefined' && Supa.signedIn()) { this.backend = 'supa'; return Supa.start(); } this.backend = null; this.status = 'off'; this.detail = 'Your data is saved in this browser on this device only. Turn on Cloud sync in Settings to see the same data on every device.'; SaveStatus.refresh(); return; }
-    try {
-      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-      if (!db || !user) { this.status = 'off'; this.detail = 'Saved on this device only. Open this page signed in to claude.ai (as a Contributor or above) to sync across devices.'; SaveStatus.refresh(); return; }
-      const id = await user.id();
-      if (!id) { this.status = 'off'; this.detail = 'Saved on this device only: no private cloud storage for this visit (not signed in).'; SaveStatus.refresh(); return; }
-      this.coll = db.doc('data/users/' + id + '/hub').collection('records');
-      this.status = 'syncing'; SaveStatus.refresh();
-      await this.pull();
-      this.subscribe();
-      this.started = true;
-      await this.push();
-      this.status = this.dirty() ? 'error' : 'synced'; SaveStatus.refresh();
-    } catch (e) { console.warn('sync init', e); this.status = 'error'; this.detail = e && e.message ? e.message : 'Could not reach the cloud store.'; SaveStatus.refresh(); }
-  },
+  status: 'off', detail: '', // off | syncing | synced | error
   dirty() { return Store.dirty.size > 0; },
-  async pull() {
-    const snap = await this.coll.get();
-    let applied = 0;
-    snap.docs.forEach(d => {
-      const r = d.data(); if (!r || !r.col || !r.id) return;
-      const local = Store.raw(r.col, r.id);
-      const key = Store.key(r.col, r.id);
-      if (!local) { Store.applyRemote(r); applied++; return; }
-      if ((r.updatedAt || 0) > (local.updatedAt || 0)) { Store.applyRemote(r); applied++; }
-      else if ((r.updatedAt || 0) === (local.updatedAt || 0)) Store.dirty.delete(key);
-    });
-    if (applied) bump();
-  },
-  subscribe() {
-    try {
-      const since = Date.now() - 60000;
-      this.unsub = this.coll.where('updatedAt', '>', since).onSnapshot(snap => {
-        let changed = 0;
-        snap.docChanges().forEach(ch => {
-          if (ch.type === 'removed') return;
-          const r = ch.doc.data(); if (!r || !r.col) return;
-          const local = Store.raw(r.col, r.id);
-          if (!local || (r.updatedAt || 0) > (local.updatedAt || 0)) { Store.applyRemote(r); changed++; }
-        });
-        if (changed) { bump(); toast('Updated from another device'); }
-      }, err => { console.warn('sync listener', err); });
-    } catch (e) { console.warn(e); }
-  },
-  schedule() { if (this.backend === 'supa') return Supa.schedule(); if (!this.coll) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1500); },
-  async push() {
-    if (!this.coll || this.pushing) return;
-    this.pushing = true; this.status = 'syncing'; SaveStatus.refresh();
-    try {
-      for (const key of Array.from(Store.dirty)) {
-        const i = key.indexOf('/'); const c = key.slice(0, i), id = key.slice(i + 1);
-        const rec = Store.raw(c, id); if (!rec) { Store.dirty.delete(key); continue; }
-        const docId = (c + '__' + id).replace(/[^A-Za-z0-9_\-.~:@+]/g, '-');
-        await this.coll.doc(docId).set(rec);
-        Store.dirty.delete(key);
-      }
-      await IDB.metaPut('dirty', Array.from(Store.dirty)).catch(() => {});
-      this.status = 'synced'; this.detail = '';
-    } catch (e) {
-      console.warn('push', e); this.status = 'error';
-      this.detail = (e && e.code === 'quota_exceeded') ? 'Cloud storage is full. Remove large photos or old records.' : (e && e.message) || 'Sync failed; changes are kept on this device and retried later.';
-      setTimeout(() => this.schedule(), 20000);
-    }
-    this.pushing = false; SaveStatus.refresh();
-    if (Store.dirty.size && this.status === 'synced') this.schedule();
-  },
+  schedule() { Supa.schedule(); },
 };
 
 /* ---------------- save status ---------------- */
@@ -249,12 +191,10 @@ const SaveStatus = {
   el: null, t: null,
   saving() { clearTimeout(this.t); this.render('busy', 'Saving…'); this.t = setTimeout(() => this.refresh(), 700); },
   refresh() {
-    if (Store.local === 'none' || Store.local === 'error') return this.render('err', 'Not saved: storage blocked in this browser');
-    if (Sync.status === 'synced') return this.render('ok', 'Saved & synced to your private store');
-    if (Sync.status === 'syncing') return this.render('busy', 'Syncing…');
-    if (Sync.status === 'error') return this.render('err', 'Saved on this device · sync paused');
-    if (Store.local === 'ls') return this.render('ok', 'Saved in this browser (limited storage)');
-    return this.render('ok', Sync.standalone() ? 'Saved in this browser' : 'Saved on this device only');
+    const kept = Store.local === 'ok';
+    if (Sync.status === 'synced' && !Sync.dirty()) return this.render('ok', 'Saved to your account');
+    if (Sync.status === 'error') return this.render('err', kept ? 'Saved on this device · not sent yet' : 'Not saved yet. Keep this page open');
+    return this.render('busy', 'Saving…');
   },
   render(kind, text) { $$('.status-line').forEach(el => { el.className = 'status-line ' + kind; el.innerHTML = `<span class="dot"></span><span>${esc(text)}</span>`; el.title = Sync.detail || text; }); },
 };
@@ -525,17 +465,17 @@ const UI = { s: {}, get(k) { return this.s[k]; }, set(k, v) { this.s[k] = v; if 
 
 /* ---------------- session: reopen exactly where you left off ---------------- */
 const Session = {
-  KEY: 'hub.session', t: null,
+  t: null,
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.write(), 250); },
   noteRecord() { this.save(); },
   write() {
     try {
       const ui = {}; Object.keys(UI.s).forEach(k => { const v = UI.s[k]; if (v == null || ['string', 'number', 'boolean'].includes(typeof v) || Array.isArray(v)) ui[k] = v; });
       const st = { at: Date.now(), route: App.route, ui, scroll: Math.round(window.scrollY || 0), rv: typeof RecordView !== 'undefined' ? RecordView.sessionState() : null, ci: typeof CheckIn !== 'undefined' ? CheckIn.openDate() : null };
-      localStorage.setItem(this.KEY, JSON.stringify(st));
+      Local.set('session', st);
     } catch (e) { /* storage unavailable */ }
   },
-  read() { try { const s = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (s && Date.now() - (s.at || 0) < 21 * 86400000) return s; } catch (e) {} return null; },
+  read() { const s = Local.get('session'); return s && Date.now() - (s.at || 0) < 21 * 86400000 ? s : null; },
 };
 
 /* ---------------- router & shell ---------------- */
@@ -592,8 +532,8 @@ const App = {
     document.addEventListener('keydown', e => { const el = e.target.closest('[data-enter]'); if (el && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const act = el.dataset.enter; if (Actions[act]) Actions[act](el.dataset, el, e); } });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { bump(); if (typeof Reminders !== "undefined") Reminders.tick(); } });
   },
-  sidebarMode() { let m = null; try { m = localStorage.getItem('hub.sidebar'); } catch (e) {} return m === 'auto' ? 'auto' : 'pinned'; },
-  setSidebarMode(m) { try { localStorage.setItem('hub.sidebar', m); } catch (e) {} document.body.classList.toggle('sb-auto', m === 'auto'); this.peekSidebar(false); this.renderSidebarToggle(); toast(m === 'auto' ? 'Sidebar hides — move to the left edge to show it' : 'Sidebar pinned open'); },
+  sidebarMode() { let m = null; try { m = localStorage.getItem('station.sidebar'); } catch (e) {} return m === 'auto' ? 'auto' : 'pinned'; },
+  setSidebarMode(m) { try { localStorage.setItem('station.sidebar', m); } catch (e) {} document.body.classList.toggle('sb-auto', m === 'auto'); this.peekSidebar(false); this.renderSidebarToggle(); toast(m === 'auto' ? 'Sidebar hides — move to the left edge to show it' : 'Sidebar pinned open'); },
   renderSidebarToggle() { const b = $('#sbMode'); if (!b) return; const auto = this.sidebarMode() === 'auto'; const peek = $('#sidebar') && $('#sidebar').classList.contains('peek'); b.innerHTML = auto ? icon('dright') : icon('dleft'); b.setAttribute('aria-label', auto ? 'Keep sidebar open' : 'Hide sidebar (shows when you hover the left edge)'); b.title = auto ? 'Keep sidebar open (Ctrl/⌘ \\)' : 'Hide sidebar — it appears when you hover the left edge (Ctrl/⌘ \\)'; },
   peekSidebar(on) { const sb = $('#sidebar'); if (!sb) return; clearTimeout(this._peekT); if (on && this.sidebarMode() === 'auto') sb.classList.add('peek'); else sb.classList.remove('peek'); },
   wireSidebar() {
@@ -667,7 +607,7 @@ const App = {
     window.scrollTo({ top: y });
     SaveStatus.refresh();
   },
-  setTheme(t) { Settings.set({ theme: t }); try { localStorage.setItem('hub.theme', t); } catch (e) {} this.applyTheme(); this.renderNav(); },
+  setTheme(t) { Settings.set({ theme: t }); try { localStorage.setItem('station.theme', t); } catch (e) {} this.applyTheme(); this.renderNav(); },
   applyTheme() { const t = Settings.get().theme; if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); },
   moreSheet() {
     const groups = this.navGroups();

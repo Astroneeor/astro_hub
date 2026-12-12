@@ -3,7 +3,6 @@
 'use strict';
 
 function seedData() {
-  const s = Settings.get(); if (s.demoSeeded) return;
   const today = D.today(); const put = (col, rec) => { if (!Store.raw(col, rec.id)) Store.put(col, Object.assign({ updatedAt: 1, createdAt: 1 }, rec), { silent: true, keepTime: true }); };
   /* starters (editable, not examples) */
   [['photography', 'Photography', 'sessions', '', 'camera'], ['poetry', 'Poetry', 'count', 'Poems written', 'pen'], ['reading', 'Reading', 'count', 'Books finished', 'book'], ['soccer', 'Soccer', 'sessions', '', 'activity'], ['badminton', 'Badminton', 'sessions', '', 'activity'], ['travel', 'Travel', 'notes', '', 'compass']].forEach(([id, name, tracking, countLabel, ic], i) => put('hobbies', { id: 'seed-hobby-' + id, name, status: id === 'travel' ? 'Occasional' : 'Active', tracking, countLabel, icon: ic, why: '', ideas: '' }));
@@ -29,9 +28,6 @@ function seedData() {
 }
 /* One-time upgrades for existing data. Fixed ids + old timestamps, so another device's copy always wins. */
 function migrate() {
-  // 75 Hard routine switch: with cloud sync it waits until after the first pull, so another device's progress isn't overwritten
-  try { if (typeof H75 !== 'undefined' && !(typeof Supa !== 'undefined' && Supa.signedIn())) H75.applyRoutine(); } catch (e) { console.warn(e); }
-  try { if (typeof migrateProjectDocs !== 'undefined' && !(typeof Supa !== 'undefined' && Supa.signedIn())) migrateProjectDocs(); } catch (e) { console.warn(e); }
   // Finances: "Fitness" became "Sports & fitness"
   try {
     const st = Settings.get(); const custom = Array.isArray(st.categories) ? st.categories : null;
@@ -63,8 +59,15 @@ function migrate() {
 }
 (async function boot() {
   if (!await Account.start()) return;
-  try { await Store.load(); } catch (e) { console.error(e); }
-  try { seedData(); } catch (e) { console.error('seed', e); }
+  const me = Account.session().userId;
+  Local.use(me); IDB.use(me); FileBlobs.use(me);
+  Supa.open(me, await Store.load());
+  if (!Supa.complete) { // first time on this device: nothing is shown or added until the account's data is here
+    Account.show('wait');
+    try { await Supa.pull(); } catch (e) { if (!e.signedOut) Account.show('retry', { message: e.message }); return; }
+  }
+  Account.hide();
+  if (!Object.keys(Store.data).some(c => Store.col(c).size) && !Supa.unreadable.size) try { seedData(); } catch (e) { console.error('seed', e); }
   try { migrate(); } catch (e) { console.error('migrate', e); }
   // Reopen exactly where you were (iPhone closes home-screen apps in the background)
   const sess = Session.read(); const deep = (() => { try { return location.hash.slice(1); } catch (e) { return ''; } })();
@@ -84,7 +87,7 @@ function migrate() {
   SaveStatus.refresh();
   Reminders.start();
   try { Nudge.start(); } catch (e) { console.warn(e); }
-  Sync.init();
+  Supa.start(); SignOut.others();
   try { CalFeed.boot(); } catch (e) { console.warn(e); }
   setTimeout(() => { try { ExtCal.refresh(); } catch (e) {} }, 2500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { ExtCal.refresh(); } catch (e) {} } });

@@ -45,17 +45,18 @@ const Account = (() => {
   const session = () => { const s = load(KEY); return s && s.userId && s.refresh ? s : null; };
 
   /* A token that works now. Only a clear refusal ends the sign-in; being offline never does. */
-  async function token(force) {
+  async function token(force, userId) {
+    const mine = s => { if (userId && s.userId !== userId) throw fail('Someone else has signed in on this browser.', { signedOut: true, other: true }); return s; };
     const usable = s => s && !force && s.exp - RENEW_EARLY > Date.now();
     const first = session(); if (!first) throw fail('You’re signed out.', { signedOut: true });
-    if (usable(first)) return first.access;
+    if (usable(mine(first))) return first.access;
     const renew = async () => {
       const s = session(); if (!s) throw fail('You’re signed out.', { signedOut: true });
-      if (usable(s) || s.refresh !== first.refresh) return s.access; // another tab already renewed it
+      mine(s); if (usable(s) || s.refresh !== first.refresh) return s.access; // another tab already renewed it
       try { return keep(await call('token?grant_type=refresh_token', { body: { refresh_token: s.refresh } })).access; }
       catch (e) {
         if (e.offline || !e.status || e.status >= 500 || e.status === 429) throw e;
-        const now = session(); if (now && now.refresh !== s.refresh) return now.access;
+        const now = session(); if (now && now.refresh !== s.refresh) return mine(now).access;
         save(KEY, null); await loadConfig(); show('expired');
         throw fail('Your sign-in has expired. Sign in again.', { signedOut: true });
       }
@@ -157,6 +158,8 @@ const Account = (() => {
       async submit() { const e = goodEmail(); await call('recover', { body: Object.assign({ email: e }, await person()) }); save(PENDING, { email: e, type: 'recovery', at: Date.now() }); show('code'); },
     },
   };
+  SCREENS.wait = { title: 'Getting your data…', html: () => '<p class="small muted">This happens the first time you sign in on a device.</p>', links: () => '', async submit() {} };
+  SCREENS.retry = { title: 'Couldn’t get your data', go: 'Try again', html: () => '<p class="small muted">Nothing is lost. Station needs a connection the first time it opens on a device.</p>', links: () => '', async submit() { location.reload(); await new Promise(() => {}); } };
   SCREENS.expired = Object.assign({}, SCREENS.signin, { title: 'Sign in again', intro: 'Your sign-in has expired. Anything you added on this device is still here.' });
   let proven = null; // the session from a correct code, not saved until a password is set
   async function setPassword(password) {
@@ -168,9 +171,10 @@ const Account = (() => {
     if (name === 'code' && !pending()) name = 'signin';
     const root = $('#account'); const sc = SCREENS[name]; const prev = $('#acEmail'); const last = load(LAST);
     const known = (prev && prev.value.trim()) || (pending() || {}).email || (last && last.email) || '';
-    root.hidden = false; root.dataset.screen = name; $('#app').inert = true;
+    saveOpenEditors();
+    root.hidden = false; root.dataset.screen = name; document.body.classList.add('signed-out');
     root.innerHTML = `<main class="ac"><p class="ac-brand">Station</p><h1>${sc.title}</h1>${sc.intro ? `<p>${sc.intro}</p>` : ''}
-      <form novalidate>${sc.html({ email: known })}<div id="acHuman"></div><div class="notice warn" id="acMsg" role="alert" ${message ? '' : 'hidden'}>${esc(message)}</div><button class="btn primary" id="acGo" type="submit">${sc.go}</button>${sc.after ? sc.after() : ''}</form>
+      <form novalidate>${sc.html({ email: known })}<div id="acHuman"></div><div class="notice warn" id="acMsg" role="alert" ${message ? '' : 'hidden'}>${esc(message)}</div>${sc.go ? `<button class="btn primary" id="acGo" type="submit">${sc.go}</button>` : ''}${sc.after ? sc.after() : ''}</form>
       <div class="ac-links">${sc.links()}</div></main>`;
     const f = $$('input', root).find(i => !i.value) || $('input', root); if (f) f.focus();
   }
@@ -194,6 +198,12 @@ const Account = (() => {
 
   const api = {
     session, token, show,
+    hide() { const root = $('#account'); root.hidden = true; root.innerHTML = ''; document.body.classList.remove('signed-out'); },
+    /* Forget who was signed in here, and tell the server if it can be reached. */
+    async signOut() {
+      const s = session(); save(KEY, null); save(LAST, null); save(PENDING, null); save(PKCE, null);
+      if (s) await Promise.race([call('logout?scope=local', { token: s.access }).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+    },
     /* What happens once someone is in. Starting the page again gives every account a clean slate. */
     onSignedIn: async () => { location.reload(); await new Promise(() => {}); },
     /* True when someone is signed in and the app can open; otherwise the sign-in screen is up. */

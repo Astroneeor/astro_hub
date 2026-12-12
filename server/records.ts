@@ -31,13 +31,13 @@ export async function getRecords(s: Session, url: URL): Promise<Response> {
   const rows: { id: string; data: string; synced_at: string; more: boolean }[] = await res.json();
 
   const records: unknown[] = [];
-  let unreadable = 0;
+  const unreadable: string[] = [];
   for (const row of rows) {
     try {
       const plain = await open(s.key, aad(s, row.id), fromBase64(row.data));
       records.push(JSON.parse(new TextDecoder().decode(plain)));
     } catch {
-      unreadable++;
+      unreadable.push(row.id);
     }
   }
   const last = rows.at(-1);

@@ -1,18 +1,16 @@
 /* ===== files.js ===== */
 /* Files: attach PDFs, Word docs, slides, spreadsheets, images… to projects, hobbies and life areas.
-   The file itself is kept on this device (IndexedDB) and, when cloud sync is on, in a private
-   Supabase Storage bucket so it opens on your other devices too. */
+   Kept in your account (encrypted by the server), with a copy on this device so they open quickly and offline. */
 'use strict';
 
 const FileBlobs = (() => {
-  let dbp = null;
-  function db() {
-    if (dbp) return dbp;
-    dbp = new Promise((res, rej) => { try { const r = indexedDB.open('lifehub-files', 1); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('blobs')) r.result.createObjectStore('blobs'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
-    return dbp;
-  }
-  const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('blobs', mode); const st = t.objectStore('blobs'); const out = fn(st); t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined); t.onerror = () => rej(t.error); }));
-  return { put: (id, blob) => tx('readwrite', s => { s.put(blob, id); }), get: id => tx('readonly', s => s.get(id)), del: id => tx('readwrite', s => { s.delete(id); }) };
+  const db = accountDb('station-files-', d => d.createObjectStore('blobs'));
+  const st = t => t.objectStore('blobs');
+  return {
+    use: db.use, stop: db.stop, destroy: db.destroy,
+    put: (id, blob) => db.tx('blobs', 'readwrite', t => { st(t).put(blob, id); }), get: id => db.tx('blobs', 'readonly', t => st(t).get(id)),
+    del: id => db.tx('blobs', 'readwrite', t => { st(t).delete(id); }), ids: () => db.tx('blobs', 'readonly', t => st(t).getAllKeys()), idsOf: userId => db.peek(userId, 'blobs', t => st(t).getAllKeys()),
+  };
 })();
 
 const FILE_KINDS = {
@@ -20,7 +18,7 @@ const FILE_KINDS = {
   image: { label: 'IMG', color: '#8a62b0' }, text: { label: 'TXT', color: '#6e6c65' }, media: { label: 'MED', color: '#4f8f9c' }, zip: { label: 'ZIP', color: '#8c7a55' }, link: { label: 'LINK', color: '#4f7fa8' }, other: { label: 'FILE', color: '#6e6c65' },
 };
 const Files = {
-  MAX: 25 * 1024 * 1024, BUCKET: 'files', busy: new Set(),
+  MAX: 25 * 1024 * 1024, busy: new Set(),
   list(col, id) { return Store.all('files').filter(f => f.ownerCol === col && f.ownerId === id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); },
   ext(f) { const m = /\.([a-z0-9]+)$/i.exec(f.name || ''); return m ? m[1].toLowerCase() : ''; },
   kind(f) {
@@ -33,14 +31,7 @@ const Files = {
   },
   size(n) { return n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : (n || 0) + ' B'; },
   owner(f) { if (f.ownerCol === 'areas') return { label: areaLabel(f.ownerId), go: () => { const a = AREAS.find(x => x.id === f.ownerId); if (a) App.go(a.page); } }; if (f.ownerCol === 'general') return { label: 'General', go: () => App.go('files') }; const r = Store.get(f.ownerCol, f.ownerId); return { label: r ? r.name || r.title : 'Deleted', go: () => r && (f.ownerCol === 'projects' ? Actions.projectOpen({ id: r.id }) : Actions.hobbyOpen({ id: r.id })) }; },
-  cloud() { return typeof Supa !== 'undefined' && Supa.signedIn() && !!(Supa.cfg() || {}).userId; },
-  path(f) { const c = Supa.cfg(); return `${c.userId}/${f.id}/${(f.name || 'file').replace(/[^\w.\- ()]+/g, '_')}`; },
-  async req(method, path, body, headers = {}) {
-    const c = Supa.cfg(); const tok = await Supa.token();
-    const r = await fetch(Supa.base(c) + '/storage/v1/object/' + path, { method, headers: Object.assign({ apikey: c.key, Authorization: 'Bearer ' + tok }, headers), body, cache: 'no-store' });
-    if (!r.ok) { let msg = ''; try { msg = (await r.json()).message || ''; } catch (e) {} const err = new Error(msg || ('HTTP ' + r.status)); err.missing = /bucket not found/i.test(msg) || r.status === 404 && method === 'POST'; throw err; }
-    return r;
-  },
+  path(id) { return '/files/' + encodeURIComponent(id); },
   /* add files from a picker or a drop */
   async add(list, col, id) {
     const files = Array.from(list || []); if (!files.length) return; let n = 0;
@@ -52,21 +43,32 @@ const Files = {
     }
     if (n) toast(n === 1 ? 'File added' : `${n} files added`);
   },
-  /* copy a device-only file to the cloud */
+  /* send a file that is only on this device to the account */
   async push(id) {
-    const f = Store.get('files', id); if (!f || f.status === 'cloud' || !Files.cloud() || Files.busy.has(id)) return; Files.busy.add(id); bump();
+    const f = Store.get('files', id); if (!f || f.url || f.status !== 'local' || Files.busy.has(id)) return; Files.busy.add(id); bump();
     try {
-      const blob = await FileBlobs.get(id); if (!blob) return; const path = Files.path(f);
-      await Files.req('POST', `${Files.BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, blob, { 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'true' });
-      Store.patch('files', id, { status: 'cloud', cloudPath: path, cloudError: '' });
-    } catch (e) { Store.patch('files', id, { cloudError: e.missing ? 'setup' : 'retry' }); if (e.missing && !Files.warned) { Files.warned = true; toast('Files are saved on this device. To sync them to your other devices, run files-storage.sql in Supabase once.', { ms: 9000 }); } }
-    finally { Files.busy.delete(id); bump(); Files.refresh(); }
+      const blob = await FileBlobs.get(id); if (!blob) return;
+      await Supa.api('PUT', Files.path(id), blob);
+      if (Store.get('files', id)) Store.patch('files', id, { status: 'cloud', cloudError: '' }); else Files.forget(id); // deleted while it was going up
+    } catch (e) {
+      const why = e.code === 'quota' || e.code === 'too_large' ? e.code : 'retry';
+      if (why !== 'retry') toast(e.message, { ms: 9000 });
+      if (Store.get('files', id) && (Store.get('files', id).cloudError || '') !== why) Store.patch('files', id, { cloudError: why });
+    } finally { Files.busy.delete(id); bump(); Files.refresh(); }
   },
-  pushAll() { if (!Files.cloud()) return; Store.all('files').filter(f => f.status !== 'cloud' && f.cloudError !== 'setup').forEach(f => Files.push(f.id)); },
+  /* files on this device that the account doesn't have yet */
+  async unsent() { const here = new Set(await FileBlobs.ids().catch(() => [])); return Store.all('files').filter(f => !f.url && f.status === 'local' && here.has(f.id)); },
+  async pushAll(opts = {}) {
+    for (const id of Local.get('fileDeletes') || []) { try { await Supa.api('DELETE', Files.path(id)); Local.set('fileDeletes', (Local.get('fileDeletes') || []).filter(x => x !== id)); } catch (e) { break; } }
+    for (const f of await Files.unsent()) if (opts.retry || !f.cloudError || f.cloudError === 'retry') await Files.push(f.id);
+  },
+  /* remove the account's copy, now or when back online */
+  forget(id) { Local.set('fileDeletes', (Local.get('fileDeletes') || []).concat(id)); FileBlobs.del(id).catch(() => {}); Supa.schedule(); },
   async blob(f) {
     let b = null; try { b = await FileBlobs.get(f.id); } catch (e) {} if (b) return b;
-    if (f.cloudPath && Files.cloud()) { const r = await Files.req('GET', `authenticated/${Files.BUCKET}/${f.cloudPath.split('/').map(encodeURIComponent).join('/')}`); b = await r.blob(); if (f.type && b.type !== f.type) b = new Blob([b], { type: f.type }); try { await FileBlobs.put(f.id, b); } catch (e) {} return b; }
-    return null;
+    if (f.status !== 'cloud') return null;
+    b = new Blob([await (await Supa.api('GET', Files.path(f.id))).arrayBuffer()], { type: f.type || '' });
+    FileBlobs.put(f.id, b).catch(() => {}); return b;
   },
   mode() { return Settings.get().fileOpen === 'app' ? 'app' : 'browser'; },
   click(id) { const f = Store.get('files', id); if (f && f.url) { window.open(f.url, '_blank', 'noopener'); return; } if (Files.mode() === 'app') Files.download(id, true); else Files.open(id); },
@@ -85,7 +87,7 @@ const Files = {
     if (!viewable) return Files.noPreview(f);
     const w = viewable ? window.open('', '_blank') : null; // open now, so it isn't treated as a pop-up
     try {
-      const b = await Files.blob(f); if (!b) { if (w) w.close(); toast(f.cloudPath ? 'Sign in to cloud sync to open this file here' : 'This file is only on the device you added it from'); return; }
+      const b = await Files.blob(f); if (!b) { if (w) w.close(); toast('This file is only on the device you added it from'); return; }
       const url = URL.createObjectURL(b); setTimeout(() => URL.revokeObjectURL(url), 5 * 60e3);
       if (w) { w.location.href = url; try { w.document.title = f.name; } catch (e) {} } else Files.save(url, f.name);
     } catch (e) { if (w) w.close(); toast('Couldn’t open that file — check your connection'); }
@@ -94,7 +96,7 @@ const Files = {
   async download(id, viaClick) {
     const f = Store.get('files', id); if (!f) return;
     try { const b = await Files.blob(f); if (!b) { toast('This file is only on the device you added it from'); return; } const url = URL.createObjectURL(b); Files.save(url, f.name); setTimeout(() => URL.revokeObjectURL(url), 60e3);
-      let seen = '1'; try { seen = localStorage.getItem('hub.fileTip'); localStorage.setItem('hub.fileTip', '1'); } catch (e) {}
+      const seen = Local.get('fileTip'); Local.set('fileTip', 1);
       if (viaClick && !seen) { toast('Downloaded — click it in your browser’s downloads to open it in Word, Preview, etc. Tip: in Chrome choose “Always open files of this type”.', { ms: 10000 }); } else if (viaClick) toast(`Opening ${f.name}…`); }
     catch (e) { toast('Couldn’t get that file'); }
   },
@@ -123,8 +125,7 @@ const Files = {
   },
   async remove(id) {
     const f = Store.get('files', id); if (!f) return; if (!await confirmDialog({ title: `Delete "${f.name}"?`, text: 'It will be removed from the Life Hub on all your devices.', confirmLabel: 'Delete' })) return;
-    Store.remove('files', id); try { await FileBlobs.del(id); } catch (e) {}
-    if (f.cloudPath && Files.cloud()) Files.req('DELETE', `${Files.BUCKET}/${f.cloudPath.split('/').map(encodeURIComponent).join('/')}`).catch(() => {});
+    Store.remove('files', id); if (!f.url) Files.forget(id);
     toast('File deleted');
   },
   pick(col, id) { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.style.display = 'none'; i.onchange = () => { Files.add(i.files, col, id); i.remove(); }; document.body.appendChild(i); i.click(); },
@@ -132,7 +133,7 @@ const Files = {
 
 function fileRow(f, opts = {}) {
   const k = FILE_KINDS[Files.kind(f)]; const busy = Files.busy.has(f.id);
-  const where = f.url ? `${icon('link')} ${esc(Space.host(f.url))}` : f.status === 'cloud' ? `${icon('check')} synced` : busy ? 'uploading…' : f.cloudError === 'setup' || !Files.cloud() ? 'on this device' : 'waiting to sync';
+  const where = f.url ? `${icon('link')} ${esc(Space.host(f.url))}` : f.status === 'cloud' ? `${icon('check')} saved` : busy ? 'uploading…' : f.cloudError === 'quota' ? 'not uploaded: your file space is full' : 'waiting to upload';
   return `<div class="fl-row"><button type="button" class="fl-main" data-act="fileOpen" data-id="${f.id}" title="Open ${esc(f.name)}"><span class="fl-ic" style="--fc:${k.color}">${k.label}</span><span class="fl-t"><b class="truncate">${esc(f.name)}</b><small class="truncate">${opts.owner ? `${esc(Files.owner(f).label)} · ` : ''}${f.url ? '' : Files.size(f.size) + ' · '}${esc(D.fmt(new Date(f.createdAt || Date.now()).toISOString().slice(0, 10), 'short'))} · <span class="fl-st ${f.status === 'cloud' || f.url ? 'ok' : ''}">${where}</span></small></span></button><button type="button" class="btn icon ghost sm" data-act="fileMenu" data-id="${f.id}" aria-label="File options">${icon('more')}</button></div>`;
 }
 function filesCard(col, id, opts = {}) {
@@ -153,7 +154,7 @@ Object.assign(Actions, {
     if (f.url) { openMenu(el, [{ label: 'Open', icon: 'arrow', act: () => window.open(f.url, '_blank', 'noopener') }, { label: 'Edit link / name', icon: 'edit', act: () => formModal({ title: 'Edit linked file', submitLabel: 'Save', fields: [{ key: 'name', label: 'Name', required: true }, { key: 'url', label: 'Link', type: 'url', required: true }], values: { name: f.name, url: f.url }, onSave: v => { const p = Space.parseLink(v.url); Store.patch('files', f.id, { name: v.name.trim(), url: p ? p.url : v.url }); } }) }, { label: 'Remove link', icon: 'trash', danger: true, act: () => { Store.remove('files', f.id); toast('Link removed', { undo: () => Store.put('files', Object.assign({}, f, { deleted: false })) }); } }]); return; }
     openMenu(el, [{ label: 'View (no download)', icon: 'eye', act: () => Files.open(f.id) }, { label: 'Download a copy', icon: 'download', act: () => Files.download(f.id, true) },
       { label: 'Rename', icon: 'edit', act: () => formModal({ title: 'Rename file', submitLabel: 'Save', fields: [{ key: 'name', label: 'Name', required: true }], values: { name: f.name }, onSave: v => { Store.patch('files', f.id, { name: v.name.trim() }); } }) },
-      ...(f.status !== 'cloud' && Files.cloud() ? [{ label: 'Sync to cloud now', icon: 'upload', act: () => { Store.patch('files', f.id, { cloudError: '' }); Files.push(f.id); } }] : []),
+      ...(f.status === 'local' ? [{ label: 'Upload now', icon: 'upload', act: () => { Store.patch('files', f.id, { cloudError: '' }); Files.push(f.id); } }] : []),
       { label: 'Delete', icon: 'trash', danger: true, act: () => Files.remove(f.id) }]);
   },
   filesArea(d) { Modal.open({ title: `${areaLabel(d.id)} files`, size: 'wide', html: `<p class="small muted">Anything for ${esc(areaLabel(d.id))} — forms, statements, guides, syllabi…</p>${filesCard('areas', d.id, { cls: 'flat' })}`, foot: '<button class="btn primary" type="button" data-close>Done</button>' }); },
@@ -183,7 +184,7 @@ registerPage({
     return `<div class="page-head"><div><h1>Files</h1><p>Every document you've attached — on projects, hobbies and life areas. Open a project to attach files to it.</p></div><div class="row"><button class="btn" type="button" data-act="fileLink" data-col="general" data-id="general">${icon('link')} Link a file</button><button class="btn primary" type="button" data-act="fileUpload" data-col="general" data-id="general">${icon('upload')} Upload</button></div></div>
       <div class="row-nw wrap mb fl-filters"><div class="segmented sm" role="group" aria-label="When I click a file">${[['browser', 'Click to view (no download)'], ['app', 'Click to download']].map(([v, l]) => `<button type="button" data-act="fileMode" data-v="${v}" aria-pressed="${Files.mode() === v}">${l}</button>`).join('')}</div><input class="input" placeholder="Search files…" value="${esc(UI.get('flQ') || '')}" data-fl-q aria-label="Search files"><div class="chips">${[['', 'All']].concat(kinds.map(x => [x, FILE_KINDS[x].label])).map(([v, l]) => `<button class="chipbtn" type="button" aria-pressed="${k === v}" data-act="setUi" data-k="flKind" data-v="${v}">${l}</button>`).join('')}</div></div>
       <div class="card" data-drop-files="general|general">${all.length ? `<div class="fl-list">${all.map(f => fileRow(f, { owner: true })).join('')}</div>` : emptyState(q || k ? 'No files match.' : 'No files yet. Drop one here, or attach files from a project, hobby or life area.')}</div>
-      ${!Files.cloud() ? `<p class="tiny faint mt">Files stay on this device until cloud sync is on (Settings → Cloud sync).</p>` : Store.all('files').some(f => f.cloudError === 'setup') ? `<div class="notice warn small mt">Some files are only on this device. To sync files between devices, run <b>files-storage.sql</b> once in Supabase (SQL Editor → paste → Run), then use ⋯ → "Sync to cloud now".</div>` : ''}`;
+      ${Store.all('files').some(f => f.cloudError === 'quota') ? '<div class="notice warn small mt">Some files are only on this device because your file space (1 GB) is full. Delete some files, then use ⋯ → “Upload now”.</div>' : ''}`;
   },
 });
 document.addEventListener('input', e => { const s = e.target.closest && e.target.closest('[data-fl-q]'); if (!s) return; clearTimeout(Files.qt); Files.qt = setTimeout(() => { UI.set('flQ', s.value); bump(); setTimeout(() => { const n = $('[data-fl-q]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 250); });
