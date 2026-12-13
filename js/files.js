@@ -64,6 +64,7 @@ const Files = {
   },
   /* remove the account's copy, now or when back online */
   forget(id) { Local.set('fileDeletes', (Local.get('fileDeletes') || []).concat(id)); FileBlobs.del(id).catch(() => {}); Supa.schedule(); },
+  notHere(f) { return f.status === 'missing' ? 'This came from a backup, and backups don’t include attached files. Add the file again.' : 'This file is only on the device you added it from'; },
   async blob(f) {
     let b = null; try { b = await FileBlobs.get(f.id); } catch (e) {} if (b) return b;
     if (f.status !== 'cloud') return null;
@@ -87,7 +88,7 @@ const Files = {
     if (!viewable) return Files.noPreview(f);
     const w = viewable ? window.open('', '_blank') : null; // open now, so it isn't treated as a pop-up
     try {
-      const b = await Files.blob(f); if (!b) { if (w) w.close(); toast('This file is only on the device you added it from'); return; }
+      const b = await Files.blob(f); if (!b) { if (w) w.close(); toast(Files.notHere(f)); return; }
       const url = URL.createObjectURL(b); setTimeout(() => URL.revokeObjectURL(url), 5 * 60e3);
       if (w) { w.location.href = url; try { w.document.title = f.name; } catch (e) {} } else Files.save(url, f.name);
     } catch (e) { if (w) w.close(); toast('Couldn’t open that file — check your connection'); }
@@ -95,7 +96,7 @@ const Files = {
   save(url, name) { const a = document.createElement('a'); a.href = url; a.download = name || 'file'; document.body.appendChild(a); a.click(); a.remove(); },
   async download(id, viaClick) {
     const f = Store.get('files', id); if (!f) return;
-    try { const b = await Files.blob(f); if (!b) { toast('This file is only on the device you added it from'); return; } const url = URL.createObjectURL(b); Files.save(url, f.name); setTimeout(() => URL.revokeObjectURL(url), 60e3);
+    try { const b = await Files.blob(f); if (!b) { toast(Files.notHere(f)); return; } const url = URL.createObjectURL(b); Files.save(url, f.name); setTimeout(() => URL.revokeObjectURL(url), 60e3);
       const seen = Local.get('fileTip'); Local.set('fileTip', 1);
       if (viaClick && !seen) { toast('Downloaded — click it in your browser’s downloads to open it in Word, Preview, etc. Tip: in Chrome choose “Always open files of this type”.', { ms: 10000 }); } else if (viaClick) toast(`Opening ${f.name}…`); }
     catch (e) { toast('Couldn’t get that file'); }
@@ -133,7 +134,7 @@ const Files = {
 
 function fileRow(f, opts = {}) {
   const k = FILE_KINDS[Files.kind(f)]; const busy = Files.busy.has(f.id);
-  const where = f.url ? `${icon('link')} ${esc(Space.host(f.url))}` : f.status === 'cloud' ? `${icon('check')} saved` : busy ? 'uploading…' : f.cloudError === 'quota' ? 'not uploaded: your file space is full' : 'waiting to upload';
+  const where = f.url ? `${icon('link')} ${esc(Space.host(f.url))}` : f.status === 'cloud' ? `${icon('check')} saved` : f.status === 'missing' ? 'the file itself was not in the backup' : busy ? 'uploading…' : f.cloudError === 'quota' ? 'not uploaded: your file space is full' : 'waiting to upload';
   return `<div class="fl-row"><button type="button" class="fl-main" data-act="fileOpen" data-id="${f.id}" title="Open ${esc(f.name)}"><span class="fl-ic" style="--fc:${k.color}">${k.label}</span><span class="fl-t"><b class="truncate">${esc(f.name)}</b><small class="truncate">${opts.owner ? `${esc(Files.owner(f).label)} · ` : ''}${f.url ? '' : Files.size(f.size) + ' · '}${esc(D.fmt(new Date(f.createdAt || Date.now()).toISOString().slice(0, 10), 'short'))} · <span class="fl-st ${f.status === 'cloud' || f.url ? 'ok' : ''}">${where}</span></small></span></button><button type="button" class="btn icon ghost sm" data-act="fileMenu" data-id="${f.id}" aria-label="File options">${icon('more')}</button></div>`;
 }
 function filesCard(col, id, opts = {}) {

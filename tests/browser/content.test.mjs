@@ -87,9 +87,10 @@ test('the gym rotation fills an empty plan and leaves a real one alone', async (
 
 test('no page, tab or file names the old app or its owner', async () => {
   const { ctx, page, errors } = await fresh({ addons: ['hard75', 'islam', 'gymRotation'] });
-  const look = async (where) => { const t = await page.evaluate(() => document.title + document.querySelector('#app').innerHTML); const m = PERSONAL.exec(t); assert.equal(m && t.slice(Math.max(0, m.index - 60), m.index + 60), null, where); };
+  // The one place the old name belongs: the theme that brings its look back.
+  const look = async (where) => { const t = await page.evaluate(() => (document.title + document.querySelector('#app').innerHTML).replaceAll('data-theme="lifehub" aria-pressed="false">Life Hub<', '')); const m = PERSONAL.exec(t); assert.equal(m && t.slice(Math.max(0, m.index - 60), m.index + 60), null, where); };
   for (const p of PAGES) { await go(page, p); await look(p); if (TABBED.includes(p)) for (const t of await tabsOf(page, p)) { await openTab(page, p, t); await look(`${p}/${t}`); } }
-  for (const a of ['calReminders', 'nudgeOpen', 'importData']) { await page.evaluate((x) => Actions[x]({}), a); assert.doesNotMatch(await page.evaluate(() => document.body.innerText), PERSONAL, a); await page.keyboard.press('Escape'); }
+  for (const a of ['calReminders', 'nudgeOpen', 'importData']) { await page.evaluate((x) => Actions[x]({}), a); assert.doesNotMatch(await page.evaluate(() => document.body.innerText.replace(/Locked In\s*Mission Control\s*Life Hub/g, '')), PERSONAL, a); await page.keyboard.press('Escape'); }
   for (const f of ['index.html', 'manifest.webmanifest']) assert.doesNotMatch(fs.readFileSync(`${ROOT}/${f}`, 'utf8'), PERSONAL, f);
   assert.deepEqual(errors, []); await ctx.close();
 });
@@ -135,6 +136,20 @@ test('an export is named after Station and can be imported again', async () => {
 
 test('Privacy says what encryption does not cover', async () => {
   const { ctx, page } = await fresh(); await go(page, 'settings'); const t = await page.locator('.card', { has: page.locator('h3', { hasText: /^Privacy$/ }) }).innerText();
-  for (const r of [/Neeor, could technically read/, /took over the whole (computer|server)/, /email address.*how many items.*sizes.*when/s, /copy on (this|a) (signed-in )?device is not.*encrypted/i]) assert.match(t, r);
+  for (const r of [/Neeor, could technically read/, /took over the whole (computer|server)/, /email address.*how many items.*sizes.*when/s, /when and where you signed in/, /copy on (this|a) (signed-in )?device is not.*encrypted/i]) assert.match(t, r);
   await ctx.close();
+});
+
+test('deleting everything and then importing the backup brings it all back, on every device', async () => {
+  const who = await app.account(); const { ctx, page } = await profile(who, { name: 'Neeor' });
+  await page.evaluate(() => { Store.put('notes', { id: 'keep-1', title: 'worth keeping' }); Store.put('files', { id: 'keep-file', name: 'scan.pdf', size: 10, ownerCol: 'general', ownerId: 'general', status: 'cloud' }); }); await settle(page);
+  const text = await page.evaluate(async () => { let got; const real = window.offerDownload; window.offerDownload = async (n, t) => { got = t; }; await Actions.exportData(); window.offerDownload = real; return got; });
+  await go(page, 'settings'); await page.click('[data-act="clearAll"]'); await page.getByRole('button', { name: 'Delete all my data' }).click(); await page.getByText('All data deleted').waitFor(); await settle(page);
+  assert.equal(await page.evaluate(() => Store.get('notes', 'keep-1')), null);
+  await page.evaluate((t) => importRecords(JSON.parse(t).records), text); await settle(page);
+  const ids = JSON.parse(text).records.map((r) => `${r.col}/${r.id}`); assert.ok(ids.length > 10);
+  const missing = (p) => p.evaluate((list) => list.filter((k) => { const i = k.indexOf('/'); return !Store.get(k.slice(0, i), k.slice(i + 1)); }), ids);
+  assert.deepEqual(await missing(page), []); const b = await profile(who); assert.deepEqual(await missing(b.page), []);
+  await go(b.page, 'files'); const row = await b.page.locator('.fl-row', { hasText: 'scan.pdf' }).innerText(); assert.match(row, /was not in the backup/i, 'a backup has no files in it, so the row says so'); assert.doesNotMatch(row, /saved/);
+  await ctx.close(); await b.ctx.close();
 });

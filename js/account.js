@@ -25,7 +25,7 @@ const Account = (() => {
     const j = await r.json().catch(() => ({}));
     if (r.ok) return j;
     const code = j.error_code || j.code || j.error || ''; const msg = j.msg || j.message || j.error_description || '';
-    const text = r.status >= 500 ? 'Sign-in isn’t working right now. Try again in a moment.'
+    const text = r.status >= 500 || !code && r.status !== 429 ? 'Sign-in isn’t working right now. Try again in a moment.'
       : r.status === 429 || /rate_limit/.test(code) ? 'Too many tries. Wait a minute and try again.'
       : code === 'captcha_failed' ? 'The check that you’re a person didn’t pass. Try again.'
       : code === 'otp_expired' ? 'That code isn’t right, or it has expired. Check it, or send a new one.'
@@ -44,7 +44,8 @@ const Account = (() => {
   }
   const session = () => { const s = load(KEY); return s && s.userId && s.refresh ? s : null; };
 
-  /* A token that works now. Only a clear refusal ends the sign-in; being offline never does. */
+  /* A token that works now. Only a clear refusal from the sign-in service ends the sign-in (it always gives a reason
+     code). Being offline, or an error page from something in front of the server, never does. */
   async function token(force, userId) {
     const mine = s => { if (userId && s.userId !== userId) throw fail('Someone else has signed in on this browser.', { signedOut: true, other: true }); return s; };
     const usable = s => s && !force && s.exp - RENEW_EARLY > Date.now();
@@ -61,7 +62,7 @@ const Account = (() => {
         return keep(got).access;
       }
       catch (e) {
-        if (e.offline || !e.status || e.status >= 500 || e.status === 429) throw e;
+        if (![400, 401, 403].includes(e.status) || !e.code) throw e;
         const now = session(); if (now && now.refresh !== s.refresh) return mine(now).access;
         save(KEY, null); await loadConfig(); show('expired');
         throw fail('Your sign-in has expired. Sign in again.', { signedOut: true });
@@ -114,10 +115,11 @@ const Account = (() => {
   const googleBtn = () => config && config.googleEnabled ? `<div class="ac-or">or</div><button type="button" class="btn" data-ac="google">Continue with Google</button>` : '';
   const pending = () => { const p = load(PENDING); return p && Date.now() - p.at < 3600000 ? p : null; };
 
+  const legal = lead => `<p class="small muted">${lead}<a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>`;
   const SCREENS = {
     signin: {
       title: 'Sign in', go: 'Sign in',
-      html: o => emailField(o.email) + passField('acPass', 'Password', 'current-password'), after: googleBtn,
+      html: o => emailField(o.email) + passField('acPass', 'Password', 'current-password'), after: () => googleBtn() + legal(config && config.googleEnabled ? 'Continuing with Google creates an account if you don’t have one. That means you agree to the ' : 'Station’s '),
       links: () => link('signup', 'Create an account') + link('forgot', 'Forgot your password?'),
       async submit() {
         const e = goodEmail(), password = $('#acPass').value;
@@ -131,7 +133,7 @@ const Account = (() => {
     },
     signup: {
       title: 'Create an account', go: 'Create account',
-      html: o => emailField(o.email) + passField('acPass', `Password (at least ${MIN} characters)`, 'new-password') + `<p class="small muted">Your data is encrypted in storage. Station's server holds the key, so the person who runs it, Neeor, could technically read it. Other users can't.</p>`, after: googleBtn,
+      html: o => emailField(o.email) + passField('acPass', `Password (at least ${MIN} characters)`, 'new-password') + `<p class="small muted">Your data is encrypted in storage. Station's server holds the key, so the person who runs it, Neeor, could technically read it. Other users can't.</p>` + legal('By creating an account you agree to the '), after: googleBtn,
       links: () => link('signin', 'I already have an account'),
       async submit() {
         const e = goodEmail(), password = goodPass($('#acPass').value);

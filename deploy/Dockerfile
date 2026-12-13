@@ -1,6 +1,6 @@
 FROM denoland/deno:alpine-2.9.9
 WORKDIR /app
-COPY deno.json index.html manifest.webmanifest sw.js icon.svg icon-180.png icon-192.png icon-512.png ./
+COPY deno.json index.html privacy.html terms.html manifest.webmanifest sw.js icon.svg icon-180.png icon-192.png icon-512.png ./
 COPY js ./js
 COPY css ./css
 COPY fonts ./fonts

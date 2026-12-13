@@ -1,10 +1,12 @@
-/* Station service worker: always asks the server for the latest version; uses the saved copy only when offline.
+/* Station service worker. The app always opens from the copy on the device, so it starts at once and works with no
+   connection, a weak one, or a server that is down behind something that still answers. A new version is downloaded
+   whole, in the background, and js/pwa.js decides when to switch to it: a page never gets half of each.
    The server fills in the version and the file list, so a new file can't be forgotten here. */
 const VERSION = '__VERSION__';
 const FILES = __FILES__;
 const CACHE = 'station-' + VERSION;
-// Sign-in, data and settings from the server are never stored.
-const NEVER = /^\/(auth\/|api\/|config\.json$|healthz$)/;
+// Everything not in the list (sign-in, data, settings from the server) goes straight to the network and is never stored.
+const KNOWN = new Set(FILES);
 
 self.addEventListener('install', (e) => {
   // 'reload' goes past the browser's own cache, which may still hold the old version's files.
@@ -16,16 +18,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin || NEVER.test(url.pathname)) return;
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }).then((res) => {
-      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }
-      return res;
-    }).catch(async () => {
-      const hit = await caches.match(e.request, { ignoreSearch: true });
-      if (hit) return hit;
-      const page = e.request.mode === 'navigate' && await caches.match('/index.html');
-      return page || Response.error();
-    }),
-  );
+  const file = url.pathname === '/' ? '/index.html' : url.pathname;
+  if (url.origin !== location.origin || !KNOWN.has(file)) return;
+  // The browser may have cleared the copy to save space: then, and only then, ask the server.
+  e.respondWith(caches.open(CACHE).then((c) => c.match(file)).then((hit) => hit || fetch(e.request, { cache: 'no-cache' })));
 });

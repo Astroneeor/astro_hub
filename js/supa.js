@@ -38,7 +38,8 @@ const Supa = {
       use.forEach(r => { Store.applyRemote(r); if (r.col === 'files' && r.deleted) FileBlobs.del(r.id).catch(() => {}); });
       applied += use.length; page.unreadable.forEach(id => this.unreadable.add(id));
       this.cursor = page.cursor; if (!page.more) { this.complete = true; this.lastSync = Date.now(); }
-      if (Store.local === 'ok') await IDB.putRemote(use, this.meta()).catch(e => console.warn('local copy', e && e.name));
+      // If this page can't be kept, later ones mustn't be either: they would move the saved position past it for good.
+      if (Store.local === 'ok') await IDB.putRemote(use, this.meta()).catch(e => { if (this.stopped) return; console.warn('local copy', e && e.name); Store.local = 'error'; });
       if (!page.more) return applied;
     }
   },
@@ -195,8 +196,8 @@ function accountCard() {
 }
 Object.assign(Actions, {
   async syncNow() {
-    if (Supa.unreadable.size) { Supa.unreadable.clear(); Supa.cursor = ''; } // look at everything again
-    Supa.refused.clear(); await Supa.sync(); Supa.loadUsage(); toast(Sync.status === 'synced' ? 'Synced' : Sync.detail);
+    Supa.unreadable.clear(); Supa.cursor = ''; Supa.refused.clear(); // look at everything again, in case this device's copy has a gap
+    await Supa.sync(); Supa.loadUsage(); toast(Sync.status === 'synced' ? 'Synced' : Sync.detail);
   },
   signOut() { return SignOut.run(); },
   accountDelete() {

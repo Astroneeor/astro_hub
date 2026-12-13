@@ -26,7 +26,8 @@ Never edit or delete a key that has been used. To change keys, add `STATION_MAST
 cd ~/docker-stacks/stacks/station && docker compose build && docker compose up -d
 ```
 
-Devices pick up the new version the next time Station is opened. If `deploy/compose.yaml` or
+Devices open the copy they have, fetch the new version in the background, and switch to it the next time Station is
+put away or reopened. If `deploy/compose.yaml` or
 `deploy/supabase.local.yml` changed, copy it into its stack first. Migrations can be re-run safely:
 
 ```
@@ -50,8 +51,16 @@ is in `hook_before_user_created` in the migration.
 ## Backups and restoring
 
 `backup-supabase.sh` (03:30 nightly, kept 14 days) writes `db-supabase-station-*.sql.gz` and
-`storage-supabase-station-*.tar.gz` to `/mnt/share/backups/supabase`. Both hold only encrypted contents, and are
-useless without the master key.
+`storage-supabase-station-*.tar.gz` to `/mnt/share/backups/supabase`. Records and files in them are encrypted
+and can't be read without the master key. The database part also holds email addresses, scrambled passwords, and when
+and where people signed in, so keep it private. Sign-in sessions are left out, because anyone holding one could open
+that account: after a restore everyone signs in again.
+
+**If the database itself may have leaked,** sign everyone out at once, then ask people to change their passwords:
+
+```
+docker exec supabase-station-db psql -U supabase_admin -d postgres -c 'truncate auth.sessions, auth.one_time_tokens, auth.flow_state cascade'
+```
 
 To restore, with both stacks stopped and `/mnt/storage/data/supabase-station` moved aside (the steps below were tried on
 a copy on 2026-12-12; the "already exists" errors while loading are normal):

@@ -100,7 +100,14 @@ test('a refused renewal asks to sign in again; a dropped connection doesn’t', 
   await spoil(null); await ctx.setOffline(true);
   assert.equal(await page.evaluate(() => Account.token().then(() => 'ok', (e) => !!e.signedOut)), false);
   assert.ok(await page.evaluate(() => !!Account.session()));
-  await ctx.setOffline(false); await spoil('not-a-real-token');
+  let status = 404; // an answer from the proxy in front, not from the sign-in service
+  await page.route('**/auth/v1/token**', (r) => r.fulfill({ status, contentType: 'text/plain', body: 'error page' })); await ctx.setOffline(false);
+  for (status of [404, 403]) {
+    assert.equal(await page.evaluate(() => Account.token().then(() => 'ok', (e) => !!e.signedOut)), false, `a bare ${status} isn’t a refusal`);
+    assert.ok(await page.evaluate(() => !!Account.session()));
+  }
+  await page.unroute('**/auth/v1/token**');
+  await spoil('not-a-real-token');
   assert.equal(await page.evaluate(() => Account.token().then(() => 'ok', (e) => !!e.signedOut)), true);
   await page.waitForSelector('#account #acPass');
   assert.match(await page.locator('#account').innerText(), /sign-in has expired/i);
@@ -150,4 +157,25 @@ test('a renewal that answers late can’t undo a sign-out or replace a newer sig
     await page.unroute('**/auth/v1/token?**'); await page.evaluate((s) => localStorage.setItem('station.session', s), before);
   }
   await ctx.close();
+});
+
+test('a first visit keeps what was typed when the person switches apps', async () => {
+  const { ctx, page } = await fresh(); await page.goto(app.url); await page.click('[data-ac="signup"]');
+  await page.fill('#acEmail', 'new@station.test'); await page.fill('#acPass', 'a long password'); await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const hide = (h) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await page.waitForTimeout(200); await hide(true); await page.waitForTimeout(700);
+  assert.equal(await page.inputValue('#acEmail', { timeout: 2000 }), 'new@station.test'); assert.equal(await page.inputValue('#acPass', { timeout: 2000 }), 'a long password');
+  await ctx.close();
+});
+
+test('the privacy policy and terms can be read without an account, and sign-up links to them', async () => {
+  const { ctx, page } = await fresh(); await page.goto(app.url); const links = () => page.locator('#account form a').evaluateAll((l) => l.map((a) => a.getAttribute('href')));
+  assert.deepEqual(await links(), ['/terms.html', '/privacy.html']); await page.click('[data-ac="signup"]'); assert.deepEqual(await links(), ['/terms.html', '/privacy.html']);
+  assert.match(await page.locator('#account').innerText(), /By creating an account you agree to the Terms and Privacy policy/);
+  const errors = watchErrors(page);
+  for (const [f, words] of [['privacy', [/Cloudflare/, /Resend/, /Neeor technically could/, /Delete account/]], ['terms', [/16 or older/, /as it is/, /privacy policy/]]]) {
+    await page.goto(`${app.url}/${f}.html`); const t = await page.locator('main').innerText(); for (const w of words) assert.match(t, w);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
+  }
+  assert.deepEqual(errors, []); await ctx.close();
 });

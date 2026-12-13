@@ -201,3 +201,22 @@ test('the account card, files on two devices, and deleting the account', async (
   assert.equal(app.sql(`select count(*) from auth.users where id='${who.id}'`), '0'); assert.equal(app.sql(`select count(*) from storage.objects where name like '${who.id}/%'`), '0');
   await a.ctx.close(); await b.ctx.close();
 });
+
+test('a download this device failed to keep comes again after a restart', async () => {
+  const who = await app.account(); const a = await profile(who), b = await profile(who); await settle(a.page); await settle(b.page);
+  await put(a.page, 'lost-1', 'must not vanish'); await settle(a.page);
+  await b.page.evaluate(() => { const real = IDB.putRemote; IDB.putRemote = async (...x) => { IDB.putRemote = real; throw new DOMException('full', 'QuotaExceededError'); }; });
+  await sync(b.page); assert.equal(await title(b.page, 'lost-1'), 'must not vanish');
+  await a.page.waitForTimeout(6000); // the server looks back 5 seconds, which would hide the gap
+  await put(a.page, 'lost-2', 'the next one'); await settle(a.page); await sync(b.page);
+  await b.page.reload(); await inApp(b.page); await sync(b.page);
+  assert.equal(await title(b.page, 'lost-1'), 'must not vanish'); assert.equal(await title(b.page, 'lost-2'), 'the next one');
+  await a.ctx.close(); await b.ctx.close();
+});
+
+test('“Sync now” finds items missing from this device’s copy', async () => {
+  const who = await app.account(); const { ctx, page } = await profile(who); await put(page, 'gap', 'was missing'); await settle(page); await page.waitForTimeout(6000); await put(page, 'later', 'newer'); await settle(page); await sync(page);
+  await page.evaluate(async () => { Store.col('notes').delete('gap'); const name = (await indexedDB.databases()).map((d) => d.name).find((n) => n.startsWith('station-') && n.endsWith(Supa.userId)); await new Promise((ok) => { const r = indexedDB.open(name); r.onsuccess = () => { const t = r.result.transaction('records', 'readwrite'); t.objectStore('records').delete('notes/gap'); t.oncomplete = () => { r.result.close(); ok(); }; }; }); });
+  await page.reload(); await inApp(page); await sync(page); assert.equal(await title(page, 'gap'), null);
+  await page.evaluate(() => Actions.syncNow()); assert.equal(await title(page, 'gap'), 'was missing'); await ctx.close();
+});

@@ -46,11 +46,20 @@ services:
       com.centurylinklabs.watchtower.enable: "false"
   auth:
     container_name: supabase-station-auth
+    # Its log names who signed in and from where, so it is kept short.
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "2" }
     networks: [default, station-net]
     labels:
       com.centurylinklabs.watchtower.enable: "false"
     environment:
       GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      # Only a proven email address (or Google) makes an account, whatever .env says.
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_SMS_AUTOCONFIRM: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
       # Caps how many accounts can exist (supabase/migrations/0001_station.sql).
       GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: "true"
       GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/public/hook_before_user_created

@@ -170,6 +170,33 @@ create trigger station_unproven_password before update on auth.users
   for each row when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
   execute function public.auth_drop_unproven_password();
 
+-- Google hands over a name, a photo and more.  Station asks for a name itself and keeps it encrypted, so only what
+-- sign-in needs stays here.
+create or replace function public.auth_drop_profile()
+returns trigger
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  kept constant text[] := array['sub', 'iss', 'provider_id', 'email', 'email_verified', 'phone_verified'];
+begin
+  if tg_table_name = 'users' then
+    new.raw_user_meta_data := (select coalesce(pg_catalog.jsonb_object_agg(key, value), '{}')
+      from pg_catalog.jsonb_each(coalesce(new.raw_user_meta_data, '{}')) where key = any (kept));
+  else
+    new.identity_data := (select coalesce(pg_catalog.jsonb_object_agg(key, value), '{}')
+      from pg_catalog.jsonb_each(coalesce(new.identity_data, '{}')) where key = any (kept));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists station_drop_profile on auth.users;
+create trigger station_drop_profile before insert or update of raw_user_meta_data on auth.users
+  for each row execute function public.auth_drop_profile();
+drop trigger if exists station_drop_profile on auth.identities;
+create trigger station_drop_profile before insert or update of identity_data on auth.identities
+  for each row execute function public.auth_drop_profile();
+
+revoke all on function public.auth_drop_profile() from public, anon, authenticated;
 revoke all on function public.records_stamp(), public.records_page(timestamptz, text), public.file_bytes(), public.delete_account(),
   public.hook_before_user_created(jsonb), public.purge_unconfirmed(), public.auth_drop_unproven_password()
   from public, anon, authenticated;

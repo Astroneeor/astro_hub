@@ -12,7 +12,7 @@ const TYPES: Record<string, string> = {
   woff2: 'font/woff2',
   webmanifest: 'application/manifest+json',
 };
-const ROOT_FILES = /^(index\.html|manifest\.webmanifest|sw\.js|icon[\w-]*\.(png|svg))$/;
+const ROOT_FILES = /^((index|privacy|terms)\.html|manifest\.webmanifest|sw\.js|icon[\w-]*\.(png|svg))$/;
 const FOLDERS = ['js', 'css', 'fonts', 'vendor', 'email'];
 
 interface Asset {

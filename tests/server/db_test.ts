@@ -130,6 +130,30 @@ Deno.test('a password set before the email is proven stops working once it is', 
   assert.equal((await sql`select encrypted_password p from auth.users where id = ${id}`)[0].p, 'real');
 });
 
+Deno.test('Google names and photos are not kept', opts, async () => {
+  const u = await makeUser();
+  const google = {
+    iss: 'https://accounts.google.com',
+    sub: '1234',
+    name: 'Zebra Person',
+    full_name: 'Zebra Person',
+    picture: 'https://example.com/zebra.jpg',
+    avatar_url: 'https://example.com/zebra.jpg',
+    email: 'z@station.test',
+    email_verified: true,
+    custom_claims: { hd: 'zebra.example' },
+  };
+  await sql`update auth.users set raw_user_meta_data = ${sql.json(google)} where id = ${u.id}`;
+  await sql`insert into auth.identities (id, user_id, provider, provider_id, identity_data)
+    values (gen_random_uuid(), ${u.id}, 'google', '1234', ${sql.json(google)})`;
+  const kept = { iss: google.iss, sub: '1234', email: 'z@station.test', email_verified: true };
+  const [user] = await sql`select raw_user_meta_data as d from auth.users where id = ${u.id}`;
+  assert.deepEqual(user.d, kept);
+  const [id] =
+    await sql`select identity_data as d from auth.identities where provider_id = '1234' and provider = 'google'`;
+  assert.deepEqual(id.d, kept);
+});
+
 Deno.test('deleting an account removes only that account', opts, async () => {
   const C = await makeUser();
   await put(C.token, rec(C.id, 'c', 'c', 1));

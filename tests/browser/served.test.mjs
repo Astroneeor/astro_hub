@@ -79,3 +79,18 @@ test('every page opens without errors, on a phone and a laptop', async () => {
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);
   await ctx.close();
 });
+
+test('the installed app opens when the server is down but something in front of it still answers', async () => {
+  for (const [status, what] of [[502, 'Cloudflare or the home connection'], [404, 'the proxy while Station restarts']]) {
+    const { ctx, page } = await open(); await page.evaluate(async () => { await navigator.serviceWorker.ready; }); await page.reload(); await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await ctx.route('**/*', (r) => r.fulfill({ status, contentType: 'text/html', body: '<h1>error page</h1>' }));
+    await page.reload(); await page.waitForSelector('#content > *', { timeout: 10000 }).catch(() => assert.fail(`${status} from ${what} replaced the app`));
+    await ctx.close();
+  }
+});
+
+test('a connection that never answers doesn’t hold the app up', async () => {
+  const { ctx, page } = await open(); await page.evaluate(async () => { await navigator.serviceWorker.ready; }); await page.reload(); await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await ctx.route('**/*', () => {}); const at = Date.now(); await page.reload({ waitUntil: 'commit', timeout: 10000 }); await page.waitForSelector('#content > *', { timeout: 10000 }); assert.ok(Date.now() - at < 5000);
+  await ctx.unrouteAll({ behavior: 'ignoreErrors' }); await ctx.close();
+});
