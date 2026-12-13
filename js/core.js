@@ -454,7 +454,8 @@ const Actions = {
   capture() { QuickCapture.open(); },
   search() { openSearch(); },
   more() { App.moreSheet(); },
-  theme(d) { App.setTheme(d.theme); },
+  theme(d) { Look.setTheme(d.theme); App.refreshTheme(); },
+  mode(d) { Look.setMode(d.mode); App.refreshTheme(); },
   tab(d) { UI.set(d.scope || App.route, d.tab); bump(); },
   toggleUi(d) { UI.set(d.k, !UI.get(d.k)); bump(); },
   setUi(d) { UI.set(d.k, d.v); bump(); },
@@ -558,7 +559,7 @@ const App = {
         <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.6" stroke-width="1.4" stroke-dasharray="25.6 42" transform="rotate(-90 12 12)"/><path d="M12 3.6v4.6M12 15.8v4.6" stroke-width="1.4"/></g><rect x="10" y="10" width="4" height="4" fill="currentColor"/></svg><span class="grow">Station</span><button class="btn icon ghost sm sb-mode" id="sbMode" type="button"></button></div>
         <div id="navgroups"></div>
         <div class="sidebar-foot">
-          <div class="segmented" role="group" aria-label="Theme" id="themeSeg"></div>
+          <div id="themeSeg"></div>
           <div class="status-line"><span class="dot"></span><span>Loading…</span></div>
         </div>
       </nav>
@@ -607,20 +608,19 @@ const App = {
     window.scrollTo({ top: y });
     SaveStatus.refresh();
   },
-  /* kept on this device, never synced; theme-init.js applies it before the first paint */
-  THEMES: { locked: { label: 'Locked In', bar: '#050505' }, mission: { label: 'Mission Control', bar: '#0a0e13' } },
-  theme() { const t = document.documentElement.getAttribute('data-theme'); return this.THEMES[t] ? t : 'locked'; },
-  themeButtons() { return Object.entries(this.THEMES).map(([id, t]) => `<button type="button" data-act="theme" data-theme="${id}" aria-pressed="${id === this.theme()}">${t.label}</button>`).join(''); },
-  setTheme(t) {
-    if (!this.THEMES[t]) t = 'locked';
-    try { localStorage.setItem('station.theme', t); } catch (e) {}
-    document.documentElement.setAttribute('data-theme', t); const bar = $('meta[name="theme-color"]'); if (bar) bar.setAttribute('content', this.THEMES[t].bar);
-    $$('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === t)));
+  /* the choice itself lives in theme-init.js (Look); these are its buttons */
+  themeButtons() {
+    const seg = (act, label, items, on, hide) => `<div class="segmented" role="group" aria-label="${label}"${hide ? ' hidden' : ''}>${Object.entries(items).map(([id, name]) => `<button type="button" data-act="${act}" data-${act}="${id}" aria-pressed="${id === on}">${name}</button>`).join('')}</div>`;
+    return `<div class="theme-pick">${seg('theme', 'Theme', Object.fromEntries(Object.entries(Look.THEMES).map(([id, t]) => [id, t.label])), Look.theme())}${seg('mode', 'Light or dark', Look.MODES, Look.mode(), !Look.hasModes())}</div>`;
+  },
+  refreshTheme() {
+    $$('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === Look.theme())));
+    $$('[data-act="mode"]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.mode === Look.mode())); b.parentElement.hidden = !Look.hasModes(); });
   },
   moreSheet() {
     const groups = this.navGroups();
     const h = Modal.open({ title: 'Go to', html: `<div class="stack">${groups.map(g => `<div>${g.label ? `<div class="eyebrow mb">${esc(g.label)}</div>` : ''}<div class="area-cards">${g.items.map(p => p && p.proj ? `<button class="area-card" type="button" data-act="projectOpen" data-id="${p.proj.id}"><span class="ic" style="background:var(--surface-3)"><span class="pj-dot" style="--pc:${Projects.color(p.proj)}"></span></span><span class="nm">${esc(p.proj.name)}</span></button>` : `<button class="area-card" type="button" data-act="nav" data-page="${p}"><span class="ic" style="background:var(--accent-soft);color:var(--accent-ink)">${icon(Pages[p].icon)}</span><span class="nm">${esc(Pages[p].title)}</span></button>`).join('')}</div></div>`).join('')}
-      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button><div class="segmented" role="group" aria-label="Theme">${this.themeButtons()}</div></div>
+      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button>${this.themeButtons()}</div>
       <div class="status-line"><span class="dot"></span><span></span></div></div>` });
     SaveStatus.refresh();
     h.el.addEventListener('click', e => { if (e.target.closest('[data-act="nav"],[data-act="search"],[data-act="projectOpen"]')) setTimeout(() => h.close(), 0); });

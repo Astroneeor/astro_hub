@@ -1,7 +1,8 @@
 // Shared by look.test.mjs and shots.mjs: opens the app in one theme and size, and measures what is on screen.
 import { PAGES, setUp } from './helpers.mjs';
 
-export const THEMES = ['locked', 'mission'];
+/** Life Hub is measured in both its light and its dark version. */
+export const THEMES = ['locked', 'mission', 'lifehub-light', 'lifehub-dark'];
 export const WIDTHS = [390, 1280];
 const HEIGHT = { 390: 844, 1280: 900 };
 
@@ -23,7 +24,7 @@ export async function openApp(browser, url, { theme, width }) {
     return r.fulfill({ json: { saved: q.postDataJSON().records.map(({ col, id, updatedAt }) => ({ col, id, updatedAt })), rejected: [] } });
   });
   await page.addInitScript(() => localStorage.setItem('station.session', JSON.stringify({ userId: 'look', email: 'someone@station.test', access: 'a', refresh: 'r', exp: 9e15 })));
-  if (theme) await page.addInitScript((t) => localStorage.setItem('station.theme', t), theme);
+  if (theme) await page.addInitScript(([t, m]) => { localStorage.setItem('station.theme', t); if (m) localStorage.setItem('station.mode', m); }, theme.split('-'));
   await page.goto(url);
   await setUp(page, { addons: ['hard75', 'islam', 'gymRotation'] }); // every screen gets checked
   await page.evaluate(() => {

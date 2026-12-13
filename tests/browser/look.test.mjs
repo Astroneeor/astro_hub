@@ -1,4 +1,4 @@
-// The two themes, measured on every page: contrast, focus, tap size, no sideways scroll, and no hue in Locked In.
+// The themes, measured on every page: contrast, focus, tap size, no sideways scroll, and no hue in Locked In.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +36,7 @@ for (const theme of THEMES) for (const width of WIDTHS) {
     after(async () => { await page?.context().close(); });
     for (const id of PAGES) test(id, async () => {
       await go(page, id);
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme.split('-')[0]);
       const out = await measure(page, theme, width);
       assert.equal(out.length, 0, `\n${out.join('\n')}`);
     });
@@ -100,7 +100,8 @@ describe('theme switch', () => {
   ]) test(`${where} switches it, on this device only`, async () => {
     const page = await openApp(browser, app.url, { width }); await page.evaluate(open); await page.waitForTimeout(120);
     const scope = where === 'sidebar' ? '#themeSeg' : where === 'More sheet' ? '.overlay' : '#content';
-    const seg = page.locator(`${scope} [data-act="theme"]`); assert.deepEqual(await seg.allTextContents(), ['Locked In', 'Mission Control']);
+    const seg = page.locator(`${scope} [data-act="theme"]`); assert.deepEqual(await seg.allTextContents(), ['Locked In', 'Mission Control', 'Life Hub']);
+    assert.equal(await page.locator(`${scope} [data-act="mode"]:visible`).count(), 0, 'only Life Hub has a light version');
     await page.locator(`${scope} [data-act="theme"][data-theme="mission"]`).click(); await page.waitForTimeout(60);
     const s = await state(page); assert.equal(s.theme, 'mission'); assert.equal(s.stored, 'mission'); assert.equal(s.synced, undefined); assert.deepEqual(s.bar, ['#0a0e13']);
     assert.equal(await page.locator(`${scope} [data-act="theme"][aria-pressed="true"]`).getAttribute('data-theme'), 'mission', 'the pressed button follows');
@@ -108,7 +109,29 @@ describe('theme switch', () => {
     await page.context().close();
   });
 
-  test('no light theme or system switching is left in the styles', () => {
+  const life = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, mode: document.documentElement.dataset.mode, bg: getComputedStyle(document.body).backgroundColor, scheme: document.querySelector('meta[name="color-scheme"]').content,
+    bar: document.querySelector('meta[name="theme-color"]').content, title: getComputedStyle(document.querySelector('.hh-greet')).fontFamily.split(',')[0], body: getComputedStyle(document.body).fontFamily.split(',')[0] }));
+  const LIGHT = { theme: 'lifehub', mode: 'light', bg: 'rgb(245, 243, 238)', scheme: 'light', bar: '#f5f3ee', title: 'Newsreader', body: '"Instrument Sans"' };
+  const DARK = { ...LIGHT, mode: 'dark', bg: 'rgb(30, 32, 30)', scheme: 'dark', bar: '#1e201e' };
+
+  for (const [where, width, scope, open] of [['sidebar', 1280, '#themeSeg', () => {}], ['Settings', 390, '#content', () => App.go('settings')]]) {
+    test(`Life Hub has its original light, dark and system versions (${where})`, async () => {
+      const page = await openApp(browser, app.url, { width }); await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' }); await page.evaluate(open); await page.waitForTimeout(120);
+      const look = async () => { await page.evaluate(() => App.go('home')); await page.waitForTimeout(80); const s = await life(page); await page.evaluate(open); await page.waitForTimeout(80); return s; };
+      await page.locator(`${scope} [data-act="theme"][data-theme="lifehub"]`).click();
+      const modes = page.locator(`${scope} [data-act="mode"]:visible`); assert.deepEqual(await modes.allTextContents(), ['Light', 'Dark', 'System']);
+      const pressed = () => page.locator(`${scope} [data-act="mode"][aria-pressed="true"]`).textContent();
+      assert.equal(await pressed(), 'System'); assert.deepEqual(await look(), LIGHT);
+      await page.emulateMedia({ colorScheme: 'dark' }); assert.deepEqual(await look(), DARK, 'it follows the device while open');
+      await page.locator(`${scope} [data-act="mode"][data-mode="light"]`).click(); assert.equal(await pressed(), 'Light'); assert.deepEqual(await look(), LIGHT, 'a choice beats the device');
+      await page.reload(); await page.waitForSelector('#content > *'); assert.deepEqual(await look(), LIGHT, 'and is remembered');
+      await page.evaluate(open); await page.waitForTimeout(120); await page.locator(`${scope} [data-act="theme"][data-theme="locked"]`).click();
+      assert.equal(await modes.count(), 0); const s = await state(page); assert.equal(s.bg, 'rgb(5, 5, 5)'); assert.equal(s.scheme, 'dark'); assert.equal(s.synced, undefined);
+      await page.context().close();
+    });
+  }
+
+  test('only one place decides light or dark', () => {
     for (const f of fs.readdirSync(path.join(ROOT, 'css')).filter((n) => n.endsWith('.css'))) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'), /prefers-color-scheme|data-theme="?(dark|light)/, f);
   });
 });

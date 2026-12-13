@@ -1695,3 +1695,6 @@ td[data-differs]::after{content:" (differs)";color:var(--muted);font-weight:400}
   .cal-month .cal-more{padding:0;font-size:.64rem;letter-spacing:-.02em;justify-content:flex-start}
   .cal-month{gap:2px}.cal-cell{padding:3px}.cal-cell .d{flex-wrap:wrap}.cal-cell .btn:not(.icon){min-width:22px;overflow:hidden}
 }
+/* theme switch: the light/dark choice sits under the themes, when there is one */
+.theme-pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%}
+.theme-pick .segmented{flex-wrap:wrap;max-width:100%}

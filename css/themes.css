@@ -1,6 +1,6 @@
-/* The two looks, carried over from HABIT//GAME. Loaded after base.css, which holds layout only.
+/* Locked In and Mission Control are carried over from HABIT//GAME; Life Hub is the app's original look. Loaded after base.css, which holds layout only.
    A theme is a set of values for the app's token names, then a few shape rules. The choice is per device
-   (see theme-init.js and App.setTheme). */
+   (see theme-init.js). */
 
 /* ===== Locked In: near-black, stone-white, no hue anywhere. The default. ===== */
 :root,html[data-theme="locked"]{
@@ -51,29 +51,76 @@ html[data-theme="mission"]{
   --title-weight:650; --title-space:-.01em; --title-case:none; --micro-space:.14em;
 }
 
-/* ===== Shared by both: type roles ===== */
-body{background:var(--body-bg)}
-h1,.topbar .title,.sidebar .brand,.hh-greet{font-family:var(--font-display);font-weight:var(--title-weight);font-synthesis-weight:none;text-transform:var(--title-case);letter-spacing:var(--title-space)}
+/* ===== Life Hub: the original warm paper and sage, with a serif for titles. Light and dark.
+   Original hues; some greys, the sage and the status colours are a little darker (or lighter, in dark) so small text
+   reaches 4.5:1 like the other themes. ===== */
+html[data-theme="lifehub"]{
+  color-scheme:light;
+  --bg:#f5f3ee; --surface:#fffefb; --surface-2:#efece5; --surface-3:#e7e3da;
+  --text:#2a2a27; --muted:#615f59; --faint:#6b6961; --line:#e3dfd6; --line-strong:#cfcac0;
+  --accent:#607c64; --accent-ink:#4a6b4f; --accent-soft:#e5ede5; --accent-ring:rgba(111,143,115,.35);
+  --danger:#9c5044; --danger-soft:#f3e3df; --warn:#80642a; --warn-soft:#f3ead6; --ok:#4e7051; --ok-soft:#e3ece3; --info:#4d6b82; --info-soft:#e1eaf0;
+  --t-finance:#dfe8dc; --t-research:#dde5ee; --t-hobbies:#e9e0ec; --t-gym:#efe1d8; --t-food:#e8e9d4; --t-habits:#f0e9d6; --t-islam:#d9e9e6; --t-writing:#efdfe2; --t-personal:#e8e5df; --t-goals:#e3ebe0; --t-hard75:#f4e2d4; --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6c65' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --ember:#9a5533; --ember-soft:#f6e6da; --t-other:#e8e6e1;
+  --shadow:0 1px 2px rgba(40,36,30,.05),0 6px 20px rgba(40,36,30,.05);
+  --shadow-lg:0 12px 40px rgba(30,28,24,.16); --toast-accent:#a9c9ad;
+  --font-body:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-display:"Newsreader",Georgia,"Times New Roman",serif;
+  --radius:14px; --radius-sm:9px;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --font-round:"Nunito","Instrument Sans",ui-rounded,system-ui,sans-serif;
+  --font-hand:"Caveat","Segoe Print","Bradley Hand",cursive;
+  --c1:#30a38b; --c2:#933512; --c3:#005896; --c4:#cb7f1f; --c5:#9e51a7; --c6:#196b05; --c-other:#b5b1a7;
+  --seq-1:#dfe9df; --seq-2:#b9d0bb; --seq-3:#8db292; --seq-4:#5f8963; --seq-5:#3f6145;
+  --grid:#ebe7de; --axis:#cfcac0; --code-ink:#b3472f; --on-accent:#fff;
+  --focus:var(--accent-ink); --water:#5f93b5; --scrim:rgba(25,24,20,.45); --shadow-md:0 6px 18px rgba(0,0,0,.08);
+  --ft-pdf:#ab4738; --ft-doc:#3966b0; --ft-sheet:#32744d; --ft-slides:#935926; --ft-image:#7e54a7; --ft-text:#696762; --ft-media:#3d6e78; --ft-zip:#756647; --ft-link:#436b8e; --ft-other:#696762;
+  --pj-0:#6f8f73; --pj-1:#c26f45; --pj-2:#5f93b5; --pj-3:#b0739e; --pj-4:#c9a03d; --pj-5:#7a7fc0; --pj-6:#4f9c94; --pj-7:#a3685a;
+  --tc-gray:#6c6962;--hl-gray:#ecebe7;--tc-brown:#8a5a3c;--hl-brown:#f1e4da;--tc-orange:#a25519;--hl-orange:#fbe4cf;--tc-yellow:#82660d;--hl-yellow:#fbf0b8;--tc-green:#367646;--hl-green:#dcefdc;--tc-blue:#2e6bad;--hl-blue:#d9e8f7;--tc-purple:#8254af;--hl-purple:#ebe0f5;--tc-pink:#b03f7c;--hl-pink:#f7dceb;--tc-red:#be3b33;--hl-red:#f9dcd9;
+  --r-xs:3px; --r-s:6px; --r-m:10px; --r-l:18px; --r-pill:999px; --r-round:50%;
+  --font-serif:var(--font-display);
+}
+html[data-theme="lifehub"][data-mode="dark"]{
+  --bg:#1e201e; --surface:#262926; --surface-2:#2e322e; --surface-3:#363b36;
+  --text:#ebe7de; --muted:#a8a49b; --faint:#a3a19a; --line:#373b37; --line-strong:#4a4f4a;
+  --accent:#8db292; --accent-ink:#a9c9ad; --accent-soft:#2c3a2f; --accent-ring:rgba(141,178,146,.4);
+  --danger:#d08b80; --danger-soft:#3c2b29; --warn:#d4b06a; --warn-soft:#3a3324; --ok:#8db292; --ok-soft:#2b3a2e; --info:#8fb0c8; --info-soft:#28333b;
+  --t-finance:#2d3a2e; --t-research:#2c3540; --t-hobbies:#3a2f3c; --t-gym:#403129; --t-food:#363a26; --t-habits:#3d3625; --t-islam:#253b38; --t-writing:#3d2c30; --t-personal:#343330; --t-goals:#2d382c; --t-hard75:#43302a; --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6a399' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --ember:#e39466; --ember-soft:#3d2c24; --t-other:#333431;
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.18);
+  --shadow-lg:0 16px 48px rgba(0,0,0,.5); --toast-accent:#4a6b4f;
+  --c1:#26a894; --c2:#bb4f3d; --c3:#2e7fc8; --c4:#b08d13; --c5:#9e54aa; --c6:#448010; --c-other:#5d615c;
+  --seq-1:#2c3a2f; --seq-2:#3d5a42; --seq-3:#5a8060; --seq-4:#7fa785; --seq-5:#a9c9ad;
+  --grid:#323632; --axis:#4a4f4a; --code-ink:#e3907c; --on-accent:#18201a;
+  color-scheme:dark;
+  --tc-gray:#a6a399;--hl-gray:#3a3934;--tc-brown:#c49a7c;--hl-brown:#4a3a2e;--tc-orange:#e8a066;--hl-orange:#563a22;--tc-yellow:#e3c45a;--hl-yellow:#544a1c;--tc-green:#7fc08c;--hl-green:#2c4632;--tc-blue:#7fb0e6;--hl-blue:#283f57;--tc-purple:#b896dd;--hl-purple:#3f3152;--tc-pink:#e08fbb;--hl-pink:#523045;--tc-red:#ec8a82;--hl-red:#57302c;
+  --ft-pdf:#d99289; --ft-doc:#86a5d7; --ft-sheet:#57b67e; --ft-slides:#d6965b; --ft-image:#b49acc; --ft-text:#a6a49e; --ft-media:#73adb8; --ft-zip:#b2a381; --ft-link:#86a8c6; --ft-other:#a6a49e;
+}
+
+/* The toast is inverted, so its focus ring is too. */
+html[data-theme="lifehub"] .toast :focus-visible{outline-color:var(--toast-accent)}
+
+/* ===== Type roles for Locked In and Mission Control. Life Hub keeps the type in base.css, which is its own.
+   :where() adds no weight, so these still rank as plain rules. ===== */
+:where(html:not([data-theme="lifehub"])) body{background:var(--body-bg)}
+:where(html:not([data-theme="lifehub"])) h1,:where(html:not([data-theme="lifehub"])) .topbar .title,:where(html:not([data-theme="lifehub"])) .sidebar .brand,:where(html:not([data-theme="lifehub"])) .hh-greet{font-family:var(--font-display);font-weight:var(--title-weight);font-synthesis-weight:none;text-transform:var(--title-case);letter-spacing:var(--title-space)}
 /* Section headings are small spaced capitals, so the page has one loud thing on it. */
-h2,h3,.modal-head h3,.chart-cap,.nav-label,.eyebrow,.hh-date{font-family:var(--font-body);font-weight:700;text-transform:uppercase;letter-spacing:var(--micro-space)}
-h2,.hc-head h2,h3,.card-head h3,.chart-cap,.modal-head h3{font-size:.82rem;line-height:1.35}
-.eyebrow,.nav-label,.hh-date{font-size:.7rem}
-.chart-cap span{text-transform:none;letter-spacing:0}
+:where(html:not([data-theme="lifehub"])) h2,:where(html:not([data-theme="lifehub"])) h3,:where(html:not([data-theme="lifehub"])) .modal-head h3,:where(html:not([data-theme="lifehub"])) .chart-cap,:where(html:not([data-theme="lifehub"])) .nav-label,:where(html:not([data-theme="lifehub"])) .eyebrow,:where(html:not([data-theme="lifehub"])) .hh-date{font-family:var(--font-body);font-weight:700;text-transform:uppercase;letter-spacing:var(--micro-space)}
+:where(html:not([data-theme="lifehub"])) h2,:where(html:not([data-theme="lifehub"])) .hc-head h2,:where(html:not([data-theme="lifehub"])) h3,:where(html:not([data-theme="lifehub"])) .card-head h3,:where(html:not([data-theme="lifehub"])) .chart-cap,:where(html:not([data-theme="lifehub"])) .modal-head h3{font-size:.82rem;line-height:1.35}
+:where(html:not([data-theme="lifehub"])) .eyebrow,:where(html:not([data-theme="lifehub"])) .nav-label,:where(html:not([data-theme="lifehub"])) .hh-date{font-size:.7rem}
+:where(html:not([data-theme="lifehub"])) .chart-cap span{text-transform:none;letter-spacing:0}
 /* Names people type keep their own capitals. */
-.rv-title,.pj-name,.editor-inner .ttl,.input.display{font-family:var(--font-body);font-weight:700;letter-spacing:-.01em}
+:where(html:not([data-theme="lifehub"])) .rv-title,:where(html:not([data-theme="lifehub"])) .pj-name,:where(html:not([data-theme="lifehub"])) .editor-inner .ttl,:where(html:not([data-theme="lifehub"])) .input.display{font-family:var(--font-body);font-weight:700;letter-spacing:-.01em}
 /* Numbers are monospaced. */
-.num,.tile .v,.wk-num,.dn-c b,.dn-v,.dn-p,.ring span,.h-ring-in b,.h-cnt,.h-big,.h-sq,.hc-fig b,.tl-time,.wk-time,.tc-hours,.tc-n,.sn,.prev,.sugg,.due-d,.tt-clock,.fi-chip,table.table td.r,.cal-week .timecol,
-.input[type=number],.input[type=date],.input[type=time],.chart .grid text,.chart .xl text,.chart .goal text,.heat .hm-m,.heat .hm-d{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.tile .v{font-size:1.3rem;font-weight:600}
-.chart .grid text,.chart .xl text{font-size:10px}
-.nav-item{font-size:.88rem}
-.sidebar .brand{font-size:1.15rem}
-.home-hero{background:var(--surface);border-radius:var(--radius)}
-.hh-intent .input,.hist-int{font-family:var(--font-serif)}
-.toast{background:var(--toast-bg);color:var(--text);border:1px solid var(--line-strong)}
-.cb,.blk-check,.hc-box,.hp-check,.h-check,.set-ok{border-color:var(--muted)}
-.wk-d.today,.tc-dh.today .tc-n{font-weight:700}
-.hm,.heat .hm{rx:var(--r-xs)}
+:where(html:not([data-theme="lifehub"])) .num,:where(html:not([data-theme="lifehub"])) .tile .v,:where(html:not([data-theme="lifehub"])) .wk-num,:where(html:not([data-theme="lifehub"])) .dn-c b,:where(html:not([data-theme="lifehub"])) .dn-v,:where(html:not([data-theme="lifehub"])) .dn-p,:where(html:not([data-theme="lifehub"])) .ring span,:where(html:not([data-theme="lifehub"])) .h-ring-in b,:where(html:not([data-theme="lifehub"])) .h-cnt,:where(html:not([data-theme="lifehub"])) .h-big,:where(html:not([data-theme="lifehub"])) .h-sq,:where(html:not([data-theme="lifehub"])) .hc-fig b,:where(html:not([data-theme="lifehub"])) .tl-time,:where(html:not([data-theme="lifehub"])) .wk-time,:where(html:not([data-theme="lifehub"])) .tc-hours,:where(html:not([data-theme="lifehub"])) .tc-n,:where(html:not([data-theme="lifehub"])) .sn,:where(html:not([data-theme="lifehub"])) .prev,:where(html:not([data-theme="lifehub"])) .sugg,:where(html:not([data-theme="lifehub"])) .due-d,:where(html:not([data-theme="lifehub"])) .tt-clock,:where(html:not([data-theme="lifehub"])) .fi-chip,:where(html:not([data-theme="lifehub"])) table.table td.r,:where(html:not([data-theme="lifehub"])) .cal-week .timecol,:where(html:not([data-theme="lifehub"])) .input[type=number],:where(html:not([data-theme="lifehub"])) .input[type=date],:where(html:not([data-theme="lifehub"])) .input[type=time],:where(html:not([data-theme="lifehub"])) .chart .grid text,:where(html:not([data-theme="lifehub"])) .chart .xl text,:where(html:not([data-theme="lifehub"])) .chart .goal text,:where(html:not([data-theme="lifehub"])) .heat .hm-m,:where(html:not([data-theme="lifehub"])) .heat .hm-d{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+:where(html:not([data-theme="lifehub"])) .tile .v{font-size:1.3rem;font-weight:600}
+:where(html:not([data-theme="lifehub"])) .chart .grid text,:where(html:not([data-theme="lifehub"])) .chart .xl text{font-size:10px}
+:where(html:not([data-theme="lifehub"])) .nav-item{font-size:.88rem}
+:where(html:not([data-theme="lifehub"])) .sidebar .brand{font-size:1.15rem}
+:where(html:not([data-theme="lifehub"])) .home-hero{background:var(--surface);border-radius:var(--radius)}
+:where(html:not([data-theme="lifehub"])) .hh-intent .input,:where(html:not([data-theme="lifehub"])) .hist-int{font-family:var(--font-serif)}
+:where(html:not([data-theme="lifehub"])) .toast{background:var(--toast-bg);color:var(--text);border:1px solid var(--line-strong)}
+:where(html:not([data-theme="lifehub"])) .cb,:where(html:not([data-theme="lifehub"])) .blk-check,:where(html:not([data-theme="lifehub"])) .hc-box,:where(html:not([data-theme="lifehub"])) .hp-check,:where(html:not([data-theme="lifehub"])) .h-check,:where(html:not([data-theme="lifehub"])) .set-ok{border-color:var(--muted)}
+:where(html:not([data-theme="lifehub"])) .wk-d.today,:where(html:not([data-theme="lifehub"])) .tc-dh.today .tc-n{font-weight:700}
+:where(html:not([data-theme="lifehub"])) .hm,:where(html:not([data-theme="lifehub"])) .heat .hm{rx:var(--r-xs)}
 .progress>i,.segbar span{transition:none}
 /* Flush inside a clipped box: draw the outline inward. */
 :is(.hpill,.tri,.table-wrap,.tx-list,.fi-list,.search-results,.tc,.tc-in,.cal-week,.nav-group,.be-mbar,.tabs,.h-ph,.h-rows) :focus-visible,.nav-item:focus-visible,.menu button:focus-visible,summary:focus-visible{outline-offset:-2px}

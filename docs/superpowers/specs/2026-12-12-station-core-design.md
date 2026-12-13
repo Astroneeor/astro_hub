@@ -44,7 +44,7 @@ This is the first of four jobs. Each later one gets its own design:
 ## Non-goals
 
 End-to-end encryption, Google Calendar, email, links to other apps, AI/MCP access, sharing between
-accounts, Discord sign-in, changing an account's email address, a light theme, live push between open devices
+accounts, Discord sign-in, changing an account's email address, live push between open devices
 (the app keeps checking every minute and when opened).
 
 ## Anti-goals
@@ -186,12 +186,15 @@ Two tables, each locked to its owner by row-level security:
 
 ## The look
 
-Both HABIT//GAME themes, carried over as design tokens, with small style changes where shape matters:
+Both HABIT//GAME themes, carried over as design tokens, with small style changes where shape matters, plus
+the app's original look (added 2026-12-12 at Neeor's request):
 
 - **Locked In** (default): near-black, no colour, heavy condensed capitals for titles, serif for
   quotes, monospace for numbers, 2px corners. Done is solid white with black text.
 - **Mission Control**: blue-charcoal, amber accent, cyan second colour.
-- The Light / Dark / System switch becomes Locked In / Mission Control, set per device.
+- **Life Hub**: the original warm paper and sage with serif titles, in light and dark. Same hues, with the
+  palest text colours shifted until they meet the contrast rule below.
+- The theme is set per device. Life Hub also offers Light / Dark / System; the other two are dark only.
 
 ```
 +--------------+-------------------------------------------------+
@@ -211,8 +214,8 @@ Both HABIT//GAME themes, carried over as design tokens, with small style changes
 - Many places use fixed colours instead of tokens (area pills, charts, file types, project dots).
   These are converted too. In Locked In, anything told apart by colour also gets a shape, pattern or
   label. Errors use words and weight. Colours people pick for their own projects stay.
-- Text contrast meets WCAG AA in both themes. Reduced motion is respected.
-- Every section is checked at 390px and 1280px in both themes.
+- Text contrast meets WCAG AA in every theme. Reduced motion is respected.
+- Every section is checked at 390px and 1280px in every theme.
 - New icon, app name, page titles and backup file name.
 
 ## Making it neutral
