@@ -115,16 +115,21 @@ test('a refused renewal asks to sign in again; a dropped connection doesn’t', 
   await ctx.close();
 });
 
-test('Google: the button shows only when set up, and a cancelled sign-in is explained', async () => {
+test('Google: the button shows only when set up, and a cancelled or refused sign-in is explained', async () => {
   const { ctx, page } = await fresh(); await page.goto(app.url); await page.waitForSelector('#acEmail');
   assert.equal(await page.locator('[data-ac="google"]').count(), 0);
   await page.route('**/config.json', (r) => r.fulfill({ json: { googleEnabled: true, turnstileSiteKey: '', version: 'x' } }));
   let asked = null; await page.route('**/auth/v1/authorize?**', (r) => { asked = new URL(r.request().url()).searchParams; return r.fulfill({ body: 'google' }); });
   await page.goto(app.url); await page.click('[data-ac="google"]'); await page.waitForURL('**/authorize?**');
   assert.equal(asked.get('provider'), 'google'); assert.equal(asked.get('code_challenge_method'), 's256'); assert.ok(asked.get('code_challenge').length >= 43);
-  await page.goto(app.url + '/?error=access_denied&error_description=x'); await page.waitForSelector('#acEmail');
+  await page.goto(app.url + '/?error=access_denied&error_description='); await page.waitForSelector('#acEmail');
   assert.match(await message(page), /cancelled/i);
   assert.equal(new URL(page.url()).search, '');
+  // Google said yes, but Station isn't taking new accounts: that isn't a cancel
+  for (const q of ['error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance', 'error=server_error&error_description=Signups+not+allowed+for+this+instance']) {
+    await page.goto(app.url + '/?' + q); await page.waitForSelector('#acEmail');
+    const m = await message(page); assert.doesNotMatch(m, /cancelled/i); assert.match(m, /isn’t taking new accounts/);
+  }
   await ctx.close();
 });
 

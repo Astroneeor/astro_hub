@@ -98,7 +98,13 @@ const Account = (() => {
     const q = new URLSearchParams(location.search); const code = q.get('code'), error = q.get('error'); if (!code && !error) return '';
     history.replaceState(null, '', location.pathname + (/^#[a-z0-9]+$/.test(location.hash) ? location.hash : ''));
     const p = load(PKCE); save(PKCE, null);
-    if (error) return error === 'access_denied' && !/full right now|paused/i.test(q.get('error_description') || '') ? 'Google sign-in was cancelled.' : String(q.get('error_description') || 'Google sign-in didn’t work. Try again.').slice(0, 200);
+    if (error) {
+      const why = q.get('error_description') || '';
+      // Google said yes, but there's no Station account for it and sign-ups are closed
+      if (q.get('error_code') === 'signup_disabled' || /signups? not allowed/i.test(why)) return 'Station isn’t taking new accounts right now, and this Google account doesn’t have one yet.';
+      if (error === 'access_denied' && !why) return 'Google sign-in was cancelled.';
+      return String(why || 'Google sign-in didn’t work. Try again.').slice(0, 200);
+    }
     if (!p || Date.now() - p.at > 600000) return 'That Google sign-in took too long or started in another browser. Try again.';
     try { await enter(await call('token?grant_type=pkce', { body: { auth_code: code, code_verifier: p.v } })); return ''; }
     catch (e) { return e.offline ? e.message : 'Google sign-in didn’t work. Try again.'; }
