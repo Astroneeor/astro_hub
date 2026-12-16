@@ -28,7 +28,7 @@ export const fromBase64 = (s: string): Bytes => {
   return out;
 };
 
-async function lock(key: CryptoKey, aad: string, plain: Bytes): Promise<Bytes> {
+export async function lock(key: CryptoKey, aad: string, plain: Bytes): Promise<Bytes> {
   const iv = crypto.getRandomValues(new Uint8Array(IV));
   const additionalData = utf8(`${FORMAT}|${aad}`);
   const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, plain);
@@ -39,7 +39,7 @@ async function lock(key: CryptoKey, aad: string, plain: Bytes): Promise<Bytes> {
   return out;
 }
 
-async function unlock(key: CryptoKey, aad: string, box: Bytes): Promise<Bytes> {
+export async function unlock(key: CryptoKey, aad: string, box: Bytes): Promise<Bytes> {
   if (box[0] !== FORMAT) throw new Error('unknown format');
   const iv = box.subarray(1, 1 + IV);
   const additionalData = utf8(`${FORMAT}|${aad}`);

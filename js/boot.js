@@ -81,5 +81,6 @@ function migrate() {
   Reminders.start();
   try { Nudge.start(); } catch (e) { console.warn(e); }
   Supa.start(); SignOut.others();
+  try { CalFeed.boot(); ExtCal.boot(); } catch (e) { console.warn(e); }
 })();
 

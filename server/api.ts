@@ -1,3 +1,4 @@
+import { deleteFeed, importCalendar, putFeed } from './calendar.ts';
 import type { Config } from './config.ts';
 import { deleteAccount, handleFile, usage } from './files.ts';
 import { getRecords, postRecords } from './records.ts';
@@ -16,6 +17,9 @@ export async function handleApi(req: Request, cfg: Config): Promise<Response> {
       'PUT /files/:id': (s) => handleFile(s, req, path.slice(7)),
       'DELETE /files/:id': (s) => handleFile(s, req, path.slice(7)),
       'DELETE /account': deleteAccount,
+      'PUT /calendar-feed': (s) => putFeed(s, req),
+      'DELETE /calendar-feed': deleteFeed,
+      'GET /calendar-import': (s) => importCalendar(s, url),
     } as Record<string, (s: Awaited<ReturnType<typeof openSession>>) => Promise<Response>>;
     if (!Object.hasOwn(run, route)) throw new ApiError('not_found', 'Nothing here.');
     if (req.method !== 'GET' && req.headers.get('origin') !== cfg.publicUrl) {

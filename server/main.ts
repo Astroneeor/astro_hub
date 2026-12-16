@@ -1,7 +1,9 @@
 import { handleApi } from './api.ts';
 import { handleAuth } from './auth_proxy.ts';
+import { serveFeed } from './calendar.ts';
 import { type Config, loadConfig } from './config.ts';
 import { loadStatic } from './static.ts';
+import { ApiError } from './supabase.ts';
 
 const TURNSTILE = 'https://challenges.cloudflare.com';
 /** Video sites the Gym section can show inside the app (Embed in js/gym.js). */
@@ -45,6 +47,7 @@ export async function createHandler(cfg: Config, root: string): Promise<(req: Re
     if (pathname === '/config.json') return Response.json(publicConfig, { headers: { 'cache-control': 'no-store' } });
     if (pathname.startsWith('/api/')) return await handleApi(req, cfg);
     if (pathname.startsWith('/auth/')) return await handleAuth(req, cfg);
+    if (pathname.startsWith('/cal/')) return await serveFeed(req, cfg);
     return await files.serve(req);
   }
 
@@ -52,6 +55,7 @@ export async function createHandler(cfg: Config, root: string): Promise<(req: Re
     try {
       return secure(await route(req));
     } catch (e) {
+      if (e instanceof ApiError) return secure(e.toResponse());
       // The kind of error only: messages can quote what someone sent.
       console.error('request failed:', e instanceof Error ? e.name : 'unknown');
       return secure(Response.json({ error: 'Something went wrong.', code: 'unavailable' }, { status: 503 }));

@@ -2,7 +2,7 @@
 -- Run as `postgres`, after GoTrue and Storage have started once (they create auth.users and storage.buckets).
 --
 -- The Station server calls PostgREST and Storage with each person's own token, so these rules decide who sees what
--- even if the server has a bug.  `anon` can do nothing.  Values arrive already encrypted (server/crypto.ts).
+-- even if the server has a bug.  `anon` can only fetch a calendar link's locked file by its hash (calendar_feed).  Values arrive already encrypted (server/crypto.ts).
 
 begin;
 
@@ -31,6 +31,15 @@ create table if not exists public.user_keys (
   created_at  timestamptz not null default now()
 );
 
+-- The calendar link (server/calendar.ts): one per account, found by a hash of the link, locked with a key made from
+-- the link, so neither the database nor its backups can read it without the link itself.
+create table if not exists public.calendar_feeds (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
+  data       text not null check (char_length(data) <= 4000000),
+  updated_at timestamptz not null default now()
+);
+
 ---------------------------------------------------------------------------------------
 -- Privileges and row level security.  Supabase grants everything on new objects by default, so revoke first.
 ---------------------------------------------------------------------------------------
@@ -38,6 +47,13 @@ create table if not exists public.user_keys (
 revoke all on table public.records, public.user_keys from public, anon, authenticated;
 grant select, insert, update on public.records to authenticated;
 grant select, insert on public.user_keys to authenticated;
+revoke all on table public.calendar_feeds from public, anon, authenticated;
+grant select, insert, update, delete on public.calendar_feeds to authenticated;
+alter table public.calendar_feeds enable row level security;
+alter table public.calendar_feeds force row level security;
+drop policy if exists calendar_feeds_own on public.calendar_feeds;
+create policy calendar_feeds_own on public.calendar_feeds for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 alter table public.records   enable row level security;
 alter table public.user_keys enable row level security;
@@ -119,6 +135,12 @@ $$;
 ---------------------------------------------------------------------------------------
 -- Accounts
 ---------------------------------------------------------------------------------------
+
+-- What a calendar app gets for a link.  Knowing the hash isn't enough: the file opens only with the link.
+create or replace function public.calendar_feed(hash text)
+returns text
+language sql stable security definer set search_path = ''
+as $$ select f.data from public.calendar_feeds f where f.token_hash = hash $$;
 
 -- Deletes only the caller; records and key go with them.  The server removes their files first.
 create or replace function public.delete_account()
@@ -202,6 +224,9 @@ revoke all on function public.records_stamp(), public.records_page(timestamptz, 
   from public, anon, authenticated;
 grant execute on function public.records_page(timestamptz, text), public.file_bytes(), public.delete_account()
   to authenticated;
+revoke all on function public.calendar_feed(text) from public, anon, authenticated;
+grant usage on schema public to anon;
+grant execute on function public.calendar_feed(text) to anon;
 grant usage on schema public to supabase_auth_admin;
 grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin;
 

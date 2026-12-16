@@ -16,7 +16,7 @@ const settle = (page) => page.waitForFunction(() => !Store.dirty.size && !Supa.b
 const go = (page, id) => page.evaluate((p) => { App.go(p); App.renderPage(); }, id);
 const addon = async (page, id, on) => { await go(page, 'settings'); const box = page.locator(`[data-act="addonToggle"][data-id="${id}"]`); assert.equal(await box.isChecked(), !on); await box.click(); await page.waitForTimeout(50); assert.equal(await box.isChecked(), on); }; // the click redraws the page, so setChecked can't follow it
 const nav = (page) => page.locator('#navgroups').innerText();
-const PERSONAL = /Saahim|Life Hub|MSc|multiple sclerosis|MRI|Substack|Apple Calendar|claude\.ai/;
+const PERSONAL = /Saahim|Life Hub|MSc|multiple sclerosis|MRI|Substack|claude\.ai/;
 
 test('a new account has no 75 Hard or Islam anywhere', async () => {
   const { ctx, page, errors } = await fresh(); const NOT = /75 Hard|Islam|Qur|zakat|salah/i;

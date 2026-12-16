@@ -27,8 +27,9 @@ Schemas.events = {
 
 /* ---------- unified calendar items ---------- */
 function itemFromEvent(e, date) { return { kind: 'event', id: e.id, baseId: e.baseId || e.id, occKey: e.occKey || date, date: e.occDate || date, startTime: e.allDay ? '' : e.startTime, endTime: e.allDay ? '' : e.endTime, allDay: !!e.allDay || !e.startTime, title: e.title, area: e.area, rec: e, recurring: Recur.active(e), notes: e.notes ? e.notes : docText(e, 'notes'), location: e.location, reminder: reminderMinutes(e) }; }
-function calendarItems(from, to) {
+function calendarItems(from, to, opts = {}) {
   const items = [];
+  if (!opts.noExt && typeof ExtCal !== 'undefined') ExtCal.items(from, to).forEach(it => items.push(it));
   Store.all('events').forEach(e => { if (e.archived) return; Recur.expand(e, from, to).forEach(inst => items.push(itemFromEvent(inst, inst.occDate))); });
   Tasks.all().forEach(t => {
     if (Recur.active(t)) { if (t.plannedDate) Recur.expand(Object.assign({}, t, { date: t.plannedDate }), from, to).forEach(inst => items.push({ kind: 'task', id: t.id, baseId: t.id, occKey: inst.occKey, date: inst.occDate, startTime: inst.startTime, endTime: inst.endTime, allDay: !inst.startTime, title: t.title, area: t.area, rec: t, recurring: true, done: Tasks.isDoneOn(inst, inst.occKey), reminder: reminderMinutes(t) })); }
@@ -43,7 +44,7 @@ function calendarItems(from, to) {
 }
 function itemLabel(it) { return `${it.allDay || !it.startTime ? '' : D.fmtTime(it.startTime) + ' '}${it.title}`; }
 function canDrag(it) { return it.kind === 'event' || it.kind === 'task'; }
-function itemTip(it) { return `${it.title} — ${areaLabel(it.area)}${it.dueToo ? ' · due today' : ''}`; }
+function itemTip(it) { if (it.kind === 'ext') return `${it.title} — ${it.calName} (read-only)`; return `${it.title} — ${areaLabel(it.area)}${it.dueToo ? ' · due today' : ''}`; }
 function chipHtml(it) { return `<div class="evchip ${it.kind} ${it.done ? 'done' : ''} ${it.dueToo ? 'duetoo' : ''}" draggable="${canDrag(it)}" ${canDrag(it) ? `data-dragid="${it.kind}|${it.baseId}|${it.occKey || it.date}"` : ''} data-act="calOpen" data-kind="${it.kind}" data-id="${esc(it.id)}" data-base="${esc(it.baseId)}" data-date="${it.date}" data-key="${it.occKey || it.date}" title="${esc(itemTip(it))}">${esc(itemLabel(it))}</div>`; }
 
 /* ---------- actions ---------- */
@@ -56,6 +57,7 @@ Object.assign(Actions, {
     UI.set('calDate', next); bump();
   },
   calOpen(d) {
+    if (d.kind === 'ext') return openExtDetail(d);
     if (d.kind === 'task' || d.kind === 'due') return openRecord('tasks', d.id);
     if (d.kind === 'publish') return openRecord('pieces', d.id);
     const e = Store.get('events', d.id); if (!e) return;
@@ -73,7 +75,7 @@ function openEventDetail(e, date, occKey) {
     <div><strong>${esc(D.fmt(it.date, 'full'))}</strong>${it.allDay ? ' · all day' : ` · ${D.fmtTime(it.startTime)}${it.endTime ? ' – ' + D.fmtTime(it.endTime) : ''}`}</div>
     ${inst.location ? `<div class="small muted">${esc(inst.location)}</div>` : ''}${inst.notes ? `<div class="small prewrap">${linkify(inst.notes)}</div>` : Blocks.hasContent(e.doc) ? `<div class="doc-preview small">${Blocks.renderStatic(e.doc, { font: e.docFont })}</div>` : ''}
     <div class="row mt"><a class="btn sm" href="${gcalLink(it)}" target="_blank" rel="noopener">${icon('calendar')} Add to Google Calendar</a><button class="btn sm" type="button" data-ics>${icon('download')} .ics file</button></div>
-    <p class="tiny faint">Reminders only pop up while Station is open. For an alert on your phone, add the event to Google Calendar too.</p></div>`,
+    <p class="tiny faint">${CalFeed.on() ? 'This shows in Apple Calendar through your calendar link, with its reminder.' : 'Reminders only pop up while Station is open. For alerts on your phone, turn on the Apple Calendar link on the Calendar page.'}</p></div>`,
     foot: `<div class="left"><button class="btn ghost" type="button" data-act="recMenu" data-col="events" data-id="${e.id}">${icon('more')}</button></div>${Recur.active(e) ? `<button class="btn" type="button" data-scope="one">Edit this occurrence</button><button class="btn" type="button" data-scope="future">Edit future</button><button class="btn primary" type="button" data-scope="all">Edit series</button>` : `<button class="btn primary" type="button" data-scope="all">Edit</button>`}` });
   $('[data-ics]', h.el).onclick = () => exportIcs([it], e.title);
   h.el.addEventListener('click', ev => { const b = ev.target.closest('[data-scope]'); if (!b) return; h.close(); editEventScope(e, b.dataset.scope, inst.occKey || date); });
@@ -132,7 +134,7 @@ registerPage({
     else if (view === 'week') { const ws = D.weekStart(anchor); label = `${D.fmt(ws)} – ${D.fmt(D.add(ws, 6))}`; body = renderTimeGrid(D.range(ws, D.add(ws, 6))); }
     else if (view === 'day') { label = D.fmt(anchor, 'full'); body = renderTimeGrid([anchor]); }
     else { label = `From ${D.fmt(anchor, 'long')}`; body = renderAgenda(anchor); }
-    return `<div class="page-head"><div><h1>Calendar</h1><p class="cal-key"><span><i class="kmk event"></i>Event</span><span><i class="kmk task"></i>Planned task</span><span><i class="kmk due"></i>Deadline</span><span><i class="kmk publish"></i>Publishing</span><span>Drag to reschedule.</span></p></div><div class="row"><button class="btn primary" type="button" data-act="new" data-col="events">${icon('plus')} Event</button><button class="btn ghost" type="button" data-act="calReminders">${icon('bell')} Reminders</button></div></div>
+    return `<div class="page-head"><div><h1>Calendar</h1><p class="cal-key"><span><i class="kmk event"></i>Event</span><span><i class="kmk task"></i>Planned task</span><span><i class="kmk due"></i>Deadline</span><span><i class="kmk publish"></i>Publishing</span>${ExtCal.list().length ? '<span><i class="kmk ext"></i>Shared calendar</span>' : ''}<span>Drag to reschedule.</span></p></div><div class="row"><button class="btn primary" type="button" data-act="new" data-col="events">${icon('plus')} Event</button><button class="btn ghost" type="button" data-act="calApple">${icon('link')} Apple Calendar</button><button class="btn ghost" type="button" data-act="calReminders">${icon('bell')} Reminders</button></div></div>
       <div class="row between mb"><div class="row-nw"><button class="btn icon ghost sm" type="button" data-act="calNav" data-n="-1" aria-label="Previous">${icon('chevronl')}</button><strong style="min-width:160px;text-align:center">${esc(label)}</strong><button class="btn icon ghost sm" type="button" data-act="calNav" data-n="1" aria-label="Next">${icon('chevron')}</button><button class="btn ghost sm" type="button" data-act="calNav" data-to="${D.today()}">Today</button></div>
       <div class="segmented">${['day', 'week', 'month', 'agenda'].map(v => `<button type="button" aria-pressed="${v === view}" data-act="calView" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>
       <div id="calBody">${body}</div><p class="tiny faint mt">Times shown in ${esc(D.tz())} (change in Settings).</p>`;
@@ -176,7 +178,7 @@ Object.assign(Actions, {
     Modal.open({ title: 'Reminders', html: `<div class="stack">
       <div class="notice ${s.cls}"><strong>Browser notifications:</strong> ${esc(s.label)}.</div>
       <div class="row"><button class="btn" type="button" data-act="remAsk">${icon('bell')} Ask permission</button><button class="btn" type="button" data-act="remTest">Send test notification</button></div>
-      <div class="notice">Reminders only pop up <strong>while Station is open</strong>. For alerts when it’s closed, use “Add to Google Calendar” on an event, or import the file below into your calendar app.</div>
+      <div class="notice">Reminders only pop up <strong>while Station is open</strong>. For alerts when it’s closed, ${CalFeed.on() ? 'your Apple Calendar link already carries them (if Remove Alerts is off on your phone).' : 'turn on the <button class="btn sm" type="button" data-act="calApple">Apple Calendar</button> link, or import the file below into your calendar app.'}</div>
       <div class="row"><button class="btn" type="button" data-act="remIcs">${icon('download')} .ics for the next 60 days</button></div>
       <div><div class="eyebrow mb">Reminders in the next 7 days</div>${upcoming.length ? `<div class="list">${upcoming.map(it => `<div class="item"><div class="body"><div class="title" data-act="calOpen" data-kind="${it.kind}" data-id="${it.baseId}" data-date="${it.date}" data-key="${it.occKey || it.date}">${esc(it.title)}</div><div class="meta">${esc(D.rel(it.date))} ${it.startTime ? D.fmtTime(it.startTime) : ''} ${reminderPill(it.rec)}</div></div></div>`).join('')}</div>` : '<p class="muted small">No reminders set. Open any task or event and choose a reminder under More details.</p>'}</div></div>` });
   },
@@ -201,9 +203,10 @@ function icsFold(line) {
 function icsUtc(ms) { return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }
 function wallMs(date, time, tz) { const [y, mo, d] = date.split('-').map(Number); const [h, mi] = String(time).split(':').map(Number); return ICal.wallToUtc(y, mo, d, h, mi || 0, 0, tz); }
 /* Times are written in UTC, so Apple/Google/Outlook all place them correctly whatever their own time zone. */
-function icsText(items) {
+function icsText(items, opts = {}) {
   const tz = D.tz(); const stamp = icsUtc(Date.now());
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Station//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  if (opts.name) lines.push(`X-WR-CALNAME:${icsEsc(opts.name)}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M');
   items.forEach(it => {
     const d = it.date.replace(/-/g, ''); const title = (it.done ? '✓ ' : '') + it.title;
     lines.push('BEGIN:VEVENT', `UID:${it.kind}-${it.baseId}-${it.occKey || it.date}@station`, `DTSTAMP:${stamp}`, `SUMMARY:${icsEsc(title)}`);

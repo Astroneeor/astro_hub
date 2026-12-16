@@ -240,9 +240,20 @@ Add-ons are part of the app's own code, not something outsiders can upload.
 
 ## Calendar until job 2
 
-The Apple Calendar link and its outside-calendar reader are removed. They need setup files that aren't
-in this repo, so they don't work today, and Neeor wants Google Calendar instead. The built-in calendar
-works normally. The code that reads calendar files stays if job 2 can use it.
+Added back on 2026-12-16 at Neeor's request, rebuilt on Station's own server (server/calendar.ts,
+js/applecal.js):
+
+- **Station → Apple Calendar:** a private link, `/cal/<43-character link>.ics`, that calendar apps
+  subscribe to. Any signed-in device with the link on sends a fresh calendar file a few seconds after
+  calendar changes. The server stores it locked with a key made from the link and finds it by a hash of
+  the link, so the database and backups can't read it without the link. `anon` may call only
+  `calendar_feed(hash)`. One link per account; a new link stops the old one, and a device that still has
+  the old link can't bring it back. Notes stay out unless ticked. Read-only in Apple Calendar.
+- **Apple Calendar → Station:** shared (public) calendar links from iCloud, Google Calendar and Outlook,
+  fetched by the server for a signed-in person, from those sites only, redirects checked each time,
+  5 MB at most. Shown read-only and dashed; descriptions aren't kept; never put into the link above.
+
+Two-way editing is still job 2 (Google Calendar).
 
 ## Setup on the server
 

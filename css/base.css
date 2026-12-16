@@ -1698,3 +1698,8 @@ td[data-differs]::after{content:" (differs)";color:var(--muted);font-weight:400}
 /* theme switch: the light/dark choice sits under the themes, when there is one */
 .theme-pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%}
 .theme-pick .segmented{flex-wrap:wrap;max-width:100%}
+
+/* shared calendars (js/applecal.js): read-only, so dashed */
+.evchip.ext,.cal-week .evblock.ext{background:transparent;border:1px dashed var(--line-strong);border-left:3px solid var(--muted);color:var(--muted)}
+.evchip.ext::before,.evblock.ext strong::before{background:transparent;border:1.5px dashed var(--muted)}
+.kmk.ext{background:transparent;border:1.5px dashed var(--muted)}

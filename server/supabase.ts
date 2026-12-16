@@ -9,6 +9,7 @@ export type ErrorCode =
   | 'bad_request'
   | 'not_found'
   | 'forbidden'
+  | 'conflict'
   | 'unavailable';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -18,6 +19,7 @@ const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
   not_found: 404,
   forbidden: 403,
+  conflict: 409,
   unavailable: 503,
 };
 
@@ -116,8 +118,12 @@ export async function expectOk(res: Response): Promise<void> {
   if (!res.ok) throw unavailable();
 }
 
-/** Reads a request body, giving up as soon as it passes the limit. */
-export async function readBody(req: Request, max: number, tooLarge: string): Promise<Uint8Array<ArrayBuffer>> {
+/** Reads a request or response body, giving up as soon as it passes the limit. */
+export async function readBody(
+  req: Request | Response,
+  max: number,
+  tooLarge: string,
+): Promise<Uint8Array<ArrayBuffer>> {
   const fail = () => new ApiError('too_large', tooLarge);
   if (Number(req.headers.get('content-length') ?? 0) > max) throw fail();
   const chunks: Uint8Array[] = [];
