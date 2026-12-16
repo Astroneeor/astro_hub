@@ -2,13 +2,15 @@
 import { PAGES, setUp } from './helpers.mjs';
 
 /** Life Hub is measured in both its light and its dark version. */
-export const THEMES = ['locked', 'mission', 'lifehub-light', 'lifehub-dark'];
+/** Life Hub is measured in light and dark, plain and with strong picked colours and full grain ("-tint"). */
+export const THEMES = ['locked', 'lifehub-light', 'lifehub-dark', 'lifehub-light-tint', 'lifehub-dark-tint'];
+export const VIVID = { pts: [[200, 1], [330, 0.9], [45, 1]], grain: 1 };
 export const WIDTHS = [390, 1280];
 const HEIGHT = { 390: 844, 1280: 900 };
 
 /** A fresh profile with the app's own example data, plus one project whose colour a person picked. */
-export async function openApp(browser, url, { theme, width }) {
-  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, timezoneId: 'America/Edmonton', locale: 'en-CA',
+export async function openApp(browser, url, { theme, width, scheme = 'light' }) {
+  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, colorScheme: scheme, timezoneId: 'America/Edmonton', locale: 'en-CA',
     serviceWorkers: 'block', reducedMotion: 'reduce', hasTouch: width < 700, isMobile: width < 700 });
   const page = await ctx.newPage();
   page.errors = [];
@@ -24,7 +26,7 @@ export async function openApp(browser, url, { theme, width }) {
     return r.fulfill({ json: { saved: q.postDataJSON().records.map(({ col, id, updatedAt }) => ({ col, id, updatedAt })), rejected: [] } });
   });
   await page.addInitScript(() => localStorage.setItem('station.session', JSON.stringify({ userId: 'look', email: 'someone@station.test', access: 'a', refresh: 'r', exp: 9e15 })));
-  if (theme) await page.addInitScript(([t, m]) => { localStorage.setItem('station.theme', t); if (m) localStorage.setItem('station.mode', m); }, theme.split('-'));
+  if (theme) await page.addInitScript(([[t, m, tint], vivid]) => { localStorage.setItem('station.theme', t); if (m) localStorage.setItem('station.mode', m); if (tint) localStorage.setItem('station.colors', JSON.stringify(vivid)); }, [theme.split('-'), VIVID]);
   await page.goto(url);
   await setUp(page, { addons: ['hard75', 'islam', 'gymRotation'] }); // every screen gets checked
   await page.evaluate(() => {

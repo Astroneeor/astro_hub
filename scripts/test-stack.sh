@@ -45,11 +45,11 @@ auth_env=(-e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL
   -e GOTRUE_SMTP_MAX_FREQUENCY=1s -e GOTRUE_RATE_LIMIT_EMAIL_SENT=10000
   -e GOTRUE_MAILER_TEMPLATES_CONFIRMATION="http://$N-app:8080/email/confirm.html" -e GOTRUE_MAILER_TEMPLATES_RECOVERY="http://$N-app:8080/email/recovery.html"
   -e GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED=true -e GOTRUE_HOOK_BEFORE_USER_CREATED_URI=pg-functions://postgres/public/hook_before_user_created)
-docker run -d --name "$N-auth" --network "$N" "${auth_env[@]}" supabase/gotrue:v2.197.0 >/dev/null
+docker run -d --name "$N-auth" --network "$N" "${auth_env[@]}" supabase/gotrue:v2.199.0 >/dev/null
 docker run -d --name "$N-storage" --network "$N" -e ANON_KEY="$ANON" -e SERVICE_KEY="$SERVICE" -e POSTGREST_URL="http://$N-rest:3000" -e AUTH_JWT_SECRET="$JWT" \
   -e DATABASE_URL="postgres://supabase_storage_admin:$PW@$N-db:5432/postgres" -e FILE_SIZE_LIMIT=52428800 -e STORAGE_BACKEND=file \
   -e GLOBAL_S3_BUCKET=stub -e FILE_STORAGE_BACKEND_PATH=/var/lib/storage -e TENANT_ID=stub -e REGION=stub -e ENABLE_IMAGE_TRANSFORMATION=false \
-  supabase/storage-api:v1.81.0 >/dev/null
+  supabase/storage-api:v1.98.7 >/dev/null
 wait_for docker exec "$N-storage" wget -q --spider http://127.0.0.1:5000/status
 wait_for docker exec "$N-auth" wget -q --spider http://127.0.0.1:9999/health
 for _ in 1 2; do sql postgres < "$ROOT/supabase/migrations/0001_station.sql"; done

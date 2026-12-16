@@ -88,9 +88,9 @@ test('the gym rotation fills an empty plan and leaves a real one alone', async (
 test('no page, tab or file names the old app or its owner', async () => {
   const { ctx, page, errors } = await fresh({ addons: ['hard75', 'islam', 'gymRotation'] });
   // The one place the old name belongs: the theme that brings its look back.
-  const look = async (where) => { const t = await page.evaluate(() => (document.title + document.querySelector('#app').innerHTML).replaceAll('data-theme="lifehub" aria-pressed="false">Life Hub<', '')); const m = PERSONAL.exec(t); assert.equal(m && t.slice(Math.max(0, m.index - 60), m.index + 60), null, where); };
+  const look = async (where) => { const t = await page.evaluate(() => (document.title + document.querySelector('#app').innerHTML).replace(/data-theme="lifehub" aria-pressed="(true|false)">Life Hub</g, '')); const m = PERSONAL.exec(t); assert.equal(m && t.slice(Math.max(0, m.index - 60), m.index + 60), null, where); };
   for (const p of PAGES) { await go(page, p); await look(p); if (TABBED.includes(p)) for (const t of await tabsOf(page, p)) { await openTab(page, p, t); await look(`${p}/${t}`); } }
-  for (const a of ['calReminders', 'nudgeOpen', 'importData']) { await page.evaluate((x) => Actions[x]({}), a); assert.doesNotMatch(await page.evaluate(() => document.body.innerText.replace(/Locked In\s*Mission Control\s*Life Hub/g, '')), PERSONAL, a); await page.keyboard.press('Escape'); }
+  for (const a of ['calReminders', 'nudgeOpen', 'importData']) { await page.evaluate((x) => Actions[x]({}), a); assert.doesNotMatch(await page.evaluate(() => document.body.innerText.replace(/Locked In\s*Life Hub/g, '')), PERSONAL, a); await page.keyboard.press('Escape'); }
   for (const f of ['index.html', 'manifest.webmanifest']) assert.doesNotMatch(fs.readFileSync(`${ROOT}/${f}`, 'utf8'), PERSONAL, f);
   assert.deepEqual(errors, []); await ctx.close();
 });

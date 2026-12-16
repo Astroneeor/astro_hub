@@ -84,29 +84,38 @@ describe('theme switch', () => {
   const state = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, stored: localStorage.getItem('station.theme'), synced: (Store.single('settings') || {}).theme,
     bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content), scheme: document.querySelector('meta[name="color-scheme"]').content, bg: getComputedStyle(document.body).backgroundColor }));
 
-  test('a new device starts in Locked In, even when the system prefers light', async () => {
-    const page = await openApp(browser, app.url, { width: 1280 }); await page.emulateMedia({ colorScheme: 'light' });
-    const s = await state(page); assert.equal(s.theme, 'locked'); assert.equal(s.bg, 'rgb(5, 5, 5)'); assert.deepEqual(s.bar, ['#050505']); assert.equal(s.scheme, 'dark');
-    await page.context().close();
+  test('a new device starts in Life Hub, following the device\'s light or dark', async () => {
+    for (const [scheme, bg, bar] of [['light', 'rgb(245, 243, 238)', '#f5f3ee'], ['dark', 'rgb(30, 32, 30)', '#1e201e']]) {
+      const page = await openApp(browser, app.url, { width: 1280, scheme });
+      const s = await state(page); assert.equal(s.theme, 'lifehub'); assert.equal(s.stored, null); assert.equal(s.bg, bg); assert.deepEqual(s.bar, [bar]); assert.equal(s.scheme, scheme);
+      await page.context().close();
+    }
   });
 
-  test('an old or unknown stored value falls back to Locked In', async () => {
+  test('an old or unknown stored value falls back to Life Hub', async () => {
     const page = await openApp(browser, app.url, { width: 1280, theme: 'light' });
-    assert.equal((await state(page)).theme, 'locked'); await page.context().close();
+    assert.equal((await state(page)).theme, 'lifehub'); await page.context().close();
   });
 
-  for (const [where, width, open] of [
-    ['sidebar', 1280, () => {}], ['More sheet', 390, () => App.moreSheet()], ['Settings', 390, () => App.go('settings')],
-  ]) test(`${where} switches it, on this device only`, async () => {
-    const page = await openApp(browser, app.url, { width }); await page.evaluate(open); await page.waitForTimeout(120);
-    const scope = where === 'sidebar' ? '#themeSeg' : where === 'More sheet' ? '.overlay' : '#content';
-    const seg = page.locator(`${scope} [data-act="theme"]`); assert.deepEqual(await seg.allTextContents(), ['Locked In', 'Mission Control', 'Life Hub']);
-    assert.equal(await page.locator(`${scope} [data-act="mode"]:visible`).count(), 0, 'only Life Hub has a light version');
-    await page.locator(`${scope} [data-act="theme"][data-theme="mission"]`).click(); await page.waitForTimeout(60);
-    const s = await state(page); assert.equal(s.theme, 'mission'); assert.equal(s.stored, 'mission'); assert.equal(s.synced, undefined); assert.deepEqual(s.bar, ['#0a0e13']);
-    assert.equal(await page.locator(`${scope} [data-act="theme"][aria-pressed="true"]`).getAttribute('data-theme'), 'mission', 'the pressed button follows');
-    await page.reload(); await page.waitForSelector('#content > *'); assert.equal((await state(page)).theme, 'mission');
+  test('the theme is chosen in Settings, on this device only, and nowhere else', async () => {
+    for (const [width, open] of [[1280, () => {}], [390, () => App.moreSheet()]]) {
+      const page = await openApp(browser, app.url, { width }); await page.evaluate(open); await page.waitForTimeout(120);
+      assert.equal(await page.locator('[data-act="theme"]:visible').count(), 0, `no theme buttons at ${width}px outside Settings`); await page.context().close();
+    }
+    const page = await openApp(browser, app.url, { width: 390 }); await page.evaluate(() => { Look.setTheme('locked'); App.go('settings'); }); await page.waitForTimeout(120);
+    const seg = page.locator('#content [data-act="theme"]'); assert.deepEqual(await seg.allTextContents(), ['Locked In', 'Life Hub']);
+    assert.equal(await page.locator('#content [data-act="mode"]:visible').count(), 0, 'only Life Hub has a light version');
+    assert.equal(await page.locator('#tintWheel:visible').count(), 0, 'colours are a Life Hub thing');
+    await page.locator('#content [data-act="theme"][data-theme="lifehub"]').click(); await page.waitForTimeout(60);
+    const s = await state(page); assert.equal(s.theme, 'lifehub'); assert.equal(s.stored, 'lifehub'); assert.equal(s.synced, undefined);
+    assert.equal(await page.locator('#content [data-act="theme"][aria-pressed="true"]').getAttribute('data-theme'), 'lifehub', 'the pressed button follows');
+    await page.reload(); await page.waitForSelector('#content > *'); assert.equal((await state(page)).theme, 'lifehub');
     await page.context().close();
+  });
+
+  test('Mission Control is gone: a device that had it falls back to Life Hub', async () => {
+    const page = await openApp(browser, app.url, { width: 1280, theme: 'mission' });
+    assert.equal((await state(page)).theme, 'lifehub'); await page.context().close();
   });
 
   const life = (page) => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, mode: document.documentElement.dataset.mode, bg: getComputedStyle(document.body).backgroundColor, scheme: document.querySelector('meta[name="color-scheme"]').content,
@@ -114,7 +123,7 @@ describe('theme switch', () => {
   const LIGHT = { theme: 'lifehub', mode: 'light', bg: 'rgb(245, 243, 238)', scheme: 'light', bar: '#f5f3ee', title: 'Newsreader', body: '"Instrument Sans"' };
   const DARK = { ...LIGHT, mode: 'dark', bg: 'rgb(30, 32, 30)', scheme: 'dark', bar: '#1e201e' };
 
-  for (const [where, width, scope, open] of [['sidebar', 1280, '#themeSeg', () => {}], ['Settings', 390, '#content', () => App.go('settings')]]) {
+  for (const [where, width, scope, open] of [['Settings', 390, '#content', () => App.go('settings')]]) {
     test(`Life Hub has its original light, dark and system versions (${where})`, async () => {
       const page = await openApp(browser, app.url, { width }); await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' }); await page.evaluate(open); await page.waitForTimeout(120);
       const look = async () => { await page.evaluate(() => App.go('home')); await page.waitForTimeout(80); const s = await life(page); await page.evaluate(open); await page.waitForTimeout(80); return s; };
@@ -134,4 +143,60 @@ describe('theme switch', () => {
   test('only one place decides light or dark', () => {
     for (const f of fs.readdirSync(path.join(ROOT, 'css')).filter((n) => n.endsWith('.css'))) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'css', f), 'utf8'), /prefers-color-scheme|data-theme="?(dark|light)/, f);
   });
+});
+
+test('Life Hub colours: one to three points make a gradient, with grain, and text stays readable', async () => {
+  const b = await launch(); const srv = await serveDir(ROOT);
+  try {
+    const page = await openApp(b, srv.url, { width: 390, theme: 'lifehub-light' }); await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.evaluate(() => App.go('settings')); await page.waitForTimeout(120);
+    const wheel = page.locator('#tintWheel'); await wheel.evaluate((e) => e.scrollIntoView({ block: 'center' })); const box = await wheel.boundingBox(); // clear of the bottom bar
+    const at = (deg, r) => [box.x + box.width / 2 + Math.cos(deg * Math.PI / 180) * r * box.width / 2, box.y + box.height / 2 + Math.sin(deg * Math.PI / 180) * r * box.height / 2];
+    const look = () => page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement); const hex = (v) => v.trim();
+      const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      const lum = (h) => { let x = h.replace('#', ''); if (x.length === 3) x = [...x].map((c) => c + c).join(''); const n = parseInt(x, 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+      const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      return { tint: document.documentElement.hasAttribute('data-tint'), colors: Look.tintColors(), pts: Look.colors().pts.length, grain: Look.colors().grain,
+        bg: css.getPropertyValue('--tint-bg'), lums: Look.tintColors().map(lum), accent: hex(css.getPropertyValue('--accent')),
+        onAccent: ratio(hex(css.getPropertyValue('--accent')), hex(css.getPropertyValue('--on-accent'))), ink: ratio(hex(css.getPropertyValue('--accent-ink')), hex(css.getPropertyValue('--surface'))),
+        grainShown: parseFloat(css.getPropertyValue('--grain') || '0'), mode: document.documentElement.dataset.mode };
+    });
+    let l = await look(); assert.equal(l.tint, false, 'starts as the original'); assert.equal(l.accent, '#607c64');
+    for (const [d, r] of [[0, 0.8], [120, 0.8], [240, 0.8], [60, 0.8]]) { const [x, y] = at(d, r); await page.mouse.click(x, y); }
+    assert.equal(await page.locator('.tint-dot').count(), 3, 'three points at most');
+    l = await look(); assert.equal(l.tint, true); assert.equal(l.pts, 3); assert.match(l.bg, /gradient/);
+    const paper = 0.894; // the original light background's brightness: text was tuned against it
+    assert.ok(l.lums.every((v) => v >= paper), 'picked colours never make the page darker than the original: ' + l.lums);
+    assert.ok(l.onAccent >= 4.5 && l.ink >= 4.5, `buttons and links stay readable (${l.onAccent.toFixed(2)}, ${l.ink.toFixed(2)})`);
+    assert.notEqual(l.accent, '#607c64', 'the accent follows the first colour');
+
+    // drag a point, then move it with the keyboard
+    const before = await page.evaluate(() => Look.colors().pts[0][0]);
+    const dot = page.locator('.tint-dot').first(); const db = await dot.boundingBox(); const [tx, ty] = at(90, 0.5);
+    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2); await page.mouse.down(); await page.mouse.move(tx, ty, { steps: 5 }); await page.mouse.up();
+    const dragged = await page.evaluate(() => Look.colors().pts[0][0]); assert.notEqual(Math.round(dragged), Math.round(before));
+    await dot.focus(); await page.keyboard.press('ArrowRight');
+    assert.equal(Math.round(await page.evaluate(() => Look.colors().pts[0][0])), (Math.round(dragged) + 5) % 360);
+
+    // remove one, add grain
+    await dot.click(); await page.click('[data-act="tintRemove"]'); assert.equal(await page.locator('.tint-dot').count(), 2);
+    await page.locator('#tintGrain').fill('100'); await page.locator('#tintGrain').dispatchEvent('change');
+    l = await look(); assert.equal(l.grain, 1); assert.ok(l.grainShown > 0);
+
+    // kept on this device
+    await page.reload(); await page.waitForSelector('#content > *'); l = await look(); assert.equal(l.pts, 2); assert.equal(l.tint, true);
+
+    // dark: the same colours, kept dark enough for light text
+    await page.evaluate(() => App.go('settings')); await page.waitForTimeout(100); await page.locator('#content [data-act="mode"][data-mode="dark"]').click(); await page.waitForTimeout(60);
+    l = await look(); assert.equal(l.mode, 'dark'); assert.ok(l.lums.every((v) => v <= 0.0145), 'never lighter than the original dark background: ' + l.lums);
+    assert.ok(l.onAccent >= 4.5 && l.ink >= 4.5, 'dark buttons and links stay readable');
+
+    // back to the original, and Locked In ignores the colours
+    await page.click('[data-act="tintPreset"][data-preset="original"]'); l = await look(); assert.equal(l.tint, false); assert.equal(l.accent, '#8db292');
+    await page.click('[data-act="tintPreset"][data-preset="sunset"]'); assert.equal((await look()).tint, true);
+    await page.locator('#content [data-act="theme"][data-theme="locked"]').click(); await page.waitForTimeout(60);
+    assert.equal((await look()).tint, false); assert.equal(await page.locator('#tintWheel:visible').count(), 0);
+    assert.deepEqual(page.errors, []);
+  } finally { await b.close(); await srv.close(); }
 });

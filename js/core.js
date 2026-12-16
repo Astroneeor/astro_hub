@@ -559,7 +559,6 @@ const App = {
         <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6.6" stroke-width="1.4" stroke-dasharray="25.6 42" transform="rotate(-90 12 12)"/><path d="M12 3.6v4.6M12 15.8v4.6" stroke-width="1.4"/></g><rect x="10" y="10" width="4" height="4" fill="currentColor"/></svg><span class="grow">Station</span><button class="btn icon ghost sm sb-mode" id="sbMode" type="button"></button></div>
         <div id="navgroups"></div>
         <div class="sidebar-foot">
-          <div id="themeSeg"></div>
           <div class="status-line"><span class="dot"></span><span>Loading…</span></div>
         </div>
       </nav>
@@ -588,7 +587,6 @@ const App = {
   renderNav() {
     const g = $('#navgroups'); if (!g) return;
     g.innerHTML = this.navGroups().map(gr => `<div class="nav-group">${gr.label ? `<div class="nav-label">${esc(gr.label)}${gr.projects ? `<button type="button" class="nav-add" data-act="projectNew" aria-label="New project" title="New project">${icon('plus')}</button>` : ''}</div>` : ''}${gr.items.map(p => { if (p && p.proj) { const x = p.proj; const cur = this.route === 'projects' && UI.get('projectOpen') === x.id; return `<button class="nav-item nav-proj" type="button" data-act="projectOpen" data-id="${x.id}" ${cur ? 'aria-current="page"' : ''} title="${esc(x.name)}"><span class="nav-dot" style="background:${Projects.color(x)}"></span><span>${esc(x.name)}</span></button>`; } const pg = Pages[p]; return `<button class="nav-item" type="button" data-act="nav" data-page="${p}" ${p === this.route ? 'aria-current="page"' : ''} title="${esc(pg.title)}">${icon(pg.icon)}<span>${esc(pg.title)}</span></button>`; }).join('')}</div>`).join('');
-    $('#themeSeg').innerHTML = this.themeButtons();
     $$('.bottomnav [data-page]').forEach(b => { if (b.dataset.page === this.route) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   },
   renderPage() {
@@ -620,7 +618,7 @@ const App = {
   moreSheet() {
     const groups = this.navGroups();
     const h = Modal.open({ title: 'Go to', html: `<div class="stack">${groups.map(g => `<div>${g.label ? `<div class="eyebrow mb">${esc(g.label)}</div>` : ''}<div class="area-cards">${g.items.map(p => p && p.proj ? `<button class="area-card" type="button" data-act="projectOpen" data-id="${p.proj.id}"><span class="ic" style="background:var(--surface-3)"><span class="pj-dot" style="--pc:${Projects.color(p.proj)}"></span></span><span class="nm">${esc(p.proj.name)}</span></button>` : `<button class="area-card" type="button" data-act="nav" data-page="${p}"><span class="ic" style="background:var(--accent-soft);color:var(--accent-ink)">${icon(Pages[p].icon)}</span><span class="nm">${esc(Pages[p].title)}</span></button>`).join('')}</div></div>`).join('')}
-      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button>${this.themeButtons()}</div>
+      <div class="row between"><button class="btn" type="button" data-act="search">${icon('search')} Search</button></div>
       <div class="status-line"><span class="dot"></span><span></span></div></div>` });
     SaveStatus.refresh();
     h.el.addEventListener('click', e => { if (e.target.closest('[data-act="nav"],[data-act="search"],[data-act="projectOpen"]')) setTimeout(() => h.close(), 0); });

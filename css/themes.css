@@ -30,26 +30,6 @@
 }
 
 /* ===== Mission Control: blue-charcoal, amber, with cyan second ===== */
-html[data-theme="mission"]{
-  --bg:#0a0e13; --surface:#10161e; --surface-2:#151d27; --surface-3:#1b2430;
-  --text:#e4ebf3; --muted:#98a5b7; --faint:#8390a2; --line:rgba(140,165,200,.14); --line-strong:rgba(140,165,200,.32);
-  --accent:#f2b33d; --on-accent:#1a1305; --accent-ink:#f2b33d; --accent-soft:#262015; --accent-ring:rgba(242,179,61,.5); --focus:#3fd0d4;
-  --danger:#ff7a6e; --danger-soft:#2b1a1e; --warn:#e6dc6a; --warn-soft:#25261d; --ok:#4fe0a6; --ok-soft:#122a28; --info:#3fd0d4; --info-soft:#11272f;
-  --ember:#ff7a59; --ember-soft:#2c1e20; --water:#3fd0d4; --code-ink:#ff9f85; --toast-accent:#f2b33d; --toast-bg:#1f2935;
-  --t-finance:#16322c; --t-research:#162a44; --t-hobbies:#2a2547; --t-gym:#3a2420; --t-hard75:#402419; --t-food:#26331f; --t-habits:#3a3018; --t-islam:#123338; --t-writing:#3a2030; --t-personal:#242e3b; --t-goals:#333219; --t-other:#1f2935;
-  --c1:#f2b33d; --c2:#3fd0d4; --c3:#b79cff; --c4:#4fe0a6; --c5:#ff6f9c; --c6:#5aa8ff; --c-other:#5c6a7d;
-  --seq-1:#2b2618; --seq-2:#574320; --seq-3:#8d6a2b; --seq-4:#c08e34; --seq-5:#f2b33d; --grid:rgba(140,165,200,.14); --axis:rgba(140,165,200,.36);
-  --ft-pdf:#ff8a7e; --ft-doc:#7dbaff; --ft-sheet:#4fe0a6; --ft-slides:#ff9f6b; --ft-image:#c4adff; --ft-text:#98a5b7; --ft-media:#3fd0d4; --ft-zip:#d9b48f; --ft-link:#7dbaff; --ft-other:#98a5b7;
-  --pj-0:#6f8f73; --pj-1:#c26f45; --pj-2:#5f93b5; --pj-3:#b0739e; --pj-4:#c9a03d; --pj-5:#7a7fc0; --pj-6:#4f9c94; --pj-7:#a3685a;
-  --tc-gray:#98a5b7; --tc-brown:#c9a27a; --tc-orange:#ff9f6b; --tc-yellow:#e6dc6a; --tc-green:#8fd16a; --tc-blue:#7dbaff; --tc-purple:#b79cff; --tc-pink:#ff8db2; --tc-red:#ff8a7e;
-  --hl-gray:#2a3442; --hl-brown:#3a2e24; --hl-orange:#47291c; --hl-yellow:#3f3b18; --hl-green:#26401f; --hl-blue:#1b3654; --hl-purple:#33295a; --hl-pink:#4a2336; --hl-red:#4b2323;
-  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398a5b7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --shadow-lg:0 20px 60px rgba(0,0,0,.5); --scrim:rgba(3,5,8,.66);
-  --r-xs:3px; --r-s:5px; --r-m:8px; --r-l:10px; --r-pill:999px; --r-round:50%; --radius:10px; --radius-sm:8px;
-  --body-bg:radial-gradient(1200px 500px at 50% -260px,rgba(63,208,212,.06),transparent 70%),#0a0e13;
-  --font-display:var(--font-body);
-  --title-weight:650; --title-space:-.01em; --title-case:none; --micro-space:.14em;
-}
 
 /* ===== Life Hub: the original warm paper and sage, with a serif for titles. Light and dark.
    Original hues; some greys, the sage and the status colours are a little darker (or lighter, in dark) so small text
@@ -98,7 +78,7 @@ html[data-theme="lifehub"][data-mode="dark"]{
 /* The toast is inverted, so its focus ring is too. */
 html[data-theme="lifehub"] .toast :focus-visible{outline-color:var(--toast-accent)}
 
-/* ===== Type roles for Locked In and Mission Control. Life Hub keeps the type in base.css, which is its own.
+/* ===== Type roles for Locked In. Life Hub keeps the type in base.css, which is its own.
    :where() adds no weight, so these still rank as plain rules. ===== */
 :where(html:not([data-theme="lifehub"])) body{background:var(--body-bg)}
 :where(html:not([data-theme="lifehub"])) h1,:where(html:not([data-theme="lifehub"])) .topbar .title,:where(html:not([data-theme="lifehub"])) .sidebar .brand,:where(html:not([data-theme="lifehub"])) .hh-greet{font-family:var(--font-display);font-weight:var(--title-weight);font-synthesis-weight:none;text-transform:var(--title-case);letter-spacing:var(--title-space)}
@@ -126,13 +106,6 @@ html[data-theme="lifehub"] .toast :focus-visible{outline-color:var(--toast-accen
 :is(.hpill,.tri,.table-wrap,.tx-list,.fi-list,.search-results,.tc,.tc-in,.cal-week,.nav-group,.be-mbar,.tabs,.h-ph,.h-rows) :focus-visible,.nav-item:focus-visible,.menu button:focus-visible,summary:focus-visible{outline-offset:-2px}
 
 /* ===== Mission Control only ===== */
-html[data-theme="mission"] .sidebar .brand{font-family:var(--font-mono);font-size:1rem;letter-spacing:.08em;text-transform:uppercase}
-html[data-theme="mission"] .bottomnav button[aria-current="page"]{box-shadow:inset 0 2px 0 var(--accent);border-radius:0}
-html[data-theme="mission"] .nav-item[aria-current="page"]{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
-html[data-theme="mission"] :is(.hchip,.hpill,.item).done{border-color:rgba(242,179,61,.5)}
-html[data-theme="mission"] .segmented button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(242,179,61,.5)}
-html[data-theme="mission"] .notice.danger{border:1px solid rgba(255,122,110,.45)}
-html[data-theme="mission"] .notice.warn{border:1px solid rgba(230,220,106,.35)}
 
 /* ===== Locked In only ===== */
 html[data-theme="locked"] h1{font-size:clamp(34px,9.5vw,46px);line-height:1}
@@ -258,3 +231,11 @@ html[data-theme="locked"] .empty{border:1px dashed var(--line-strong)}
 /* A done row is already unmistakable, so its words aren't struck through as well. */
 html[data-theme="locked"] :is(.item.done .title,.h-row.ok .h-label>span,.h-tile.ok .h-label b){text-decoration:none;color:var(--text);font-weight:600}
 html[data-theme="locked"] .h-rows{gap:2px}
+
+/* ===== Life Hub with picked colours (js/theme-init.js sets the values): a gradient and grain behind the page.
+   Both sit under everything, on their own fixed layers, so scrolling on a phone doesn't repaint them. ===== */
+html[data-tint]{background:var(--bg)}
+html[data-tint] body{background:transparent}
+html[data-tint] body::before,html[data-tint] body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+html[data-tint] body::before{background:var(--tint-bg)}
+html[data-tint] body::after{opacity:var(--grain);mix-blend-mode:overlay;background-size:180px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}

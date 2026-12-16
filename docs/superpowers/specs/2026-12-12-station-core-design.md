@@ -191,10 +191,15 @@ the app's original look (added 2026-12-12 at Neeor's request):
 
 - **Locked In** (default): near-black, no colour, heavy condensed capitals for titles, serif for
   quotes, monospace for numbers, 2px corners. Done is solid white with black text.
-- **Mission Control**: blue-charcoal, amber accent, cyan second colour.
 - **Life Hub**: the original warm paper and sage with serif titles, in light and dark. Same hues, with the
   palest text colours shifted until they meet the contrast rule below.
-- The theme is set per device. Life Hub also offers Light / Dark / System; the other two are dark only.
+  It can also take one to three picked colours (added 2026-12-16; Mission Control was removed the same day, and a
+  device that had it opens in Locked In). The points sit on a colour wheel: the angle is the hue, further out is
+  stronger. One point is a plain tint, two a diagonal gradient, three a gradient from corner to corner. The first
+  colour also sets the accent. Grain goes from none to strong. Picked colours are never darker than the light
+  version's paper (or lighter than the dark version's background), and the accent is chosen to stay at 4.5:1,
+  so text rules still hold.
+- The theme is set per device. Life Hub also offers Light / Dark / System; Locked In is dark only. It is chosen in Settings → Appearance.
 
 ```
 +--------------+-------------------------------------------------+
