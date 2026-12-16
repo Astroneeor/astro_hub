@@ -223,3 +223,28 @@ test('Life Hub colours: a main colour and up to two in harmony, a gradient, grai
     assert.deepEqual(page.errors, []);
   } finally { await b.close(); await srv.close(); }
 });
+
+test('each theme uses at most two typefaces, with monospace only for code', async () => {
+  const b = await launch(); const srv = await serveDir(ROOT);
+  try {
+    for (const [theme, want] of [['lifehub-light', ['"Instrument Sans"', 'Newsreader']], ['locked', ['-apple-system', '"Avenir Next Condensed"']]]) {
+      const page = await openApp(b, srv.url, { width: 1280, theme }); const seen = new Map();
+      for (const p of PAGES) {
+        await go(page, p);
+        const found = await page.evaluate(() => {
+          const out = {};
+          for (const el of document.querySelectorAll('#app *')) {
+            if (!el.offsetParent || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+            if (el.closest('code,pre,.blk-code,.be[data-font],.ac-code')) continue; // code, and a note's own chosen font
+            const f = getComputedStyle(el).fontFamily.split(',')[0].trim(); (out[f] ||= el.tagName.toLowerCase() + '.' + [...el.classList].join('.'));
+          }
+          return out;
+        });
+        for (const [f, where] of Object.entries(found)) if (!seen.has(f)) seen.set(f, `${p}: ${where}`);
+      }
+      const extra = [...seen].filter(([f]) => !want.includes(f));
+      assert.deepEqual(extra, [], `${theme} uses only ${want.join(' and ')}`);
+      await page.context().close();
+    }
+  } finally { await b.close(); await srv.close(); }
+});

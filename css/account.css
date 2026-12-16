@@ -11,7 +11,7 @@ body.signed-out>:not(#account){display:none!important}
 #account form{display:grid;gap:14px}
 #account .field{display:grid;gap:6px}
 #account .input{width:100%;min-height:44px}
-#account .ac-code{font-family:var(--font-mono);font-size:1.6rem;letter-spacing:.35em;text-align:center}
+#account .ac-code{font-family:var(--font-body);font-variant-numeric:tabular-nums;font-weight:600;font-size:1.6rem;letter-spacing:.35em;text-align:center}
 #account .btn{min-height:44px;justify-content:center;width:100%}
 #account .ac-links{display:flex;flex-wrap:wrap;gap:4px 18px}
 #account .ac-links button{min-width:44px;text-align:left;background:none;border:0;padding:10px 0;min-height:44px;color:var(--text);font:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}

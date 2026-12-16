@@ -189,16 +189,22 @@ Two tables, each locked to its owner by row-level security:
 Both HABIT//GAME themes, carried over as design tokens, with small style changes where shape matters, plus
 the app's original look (added 2026-12-12 at Neeor's request):
 
-- **Locked In** (default): near-black, no colour, heavy condensed capitals for titles, serif for
-  quotes, monospace for numbers, 2px corners. Done is solid white with black text.
-- **Life Hub**: the original warm paper and sage with serif titles, in light and dark. Same hues, with the
+- **Locked In**: near-black, no colour, heavy condensed capitals for the one big title on a page, the system sans
+  for everything else (numbers use its tabular figures), 2px corners. Done is solid white with black text.
+- **Life Hub** (default): the original warm paper and sage with serif titles, in light and dark. Same hues, with the
   palest text colours shifted until they meet the contrast rule below.
+  Type is two families: Newsreader for headings and titles (and the italic intention line), Instrument Sans for
+  everything else, numbers included, with tabular figures.
   It can also take one to three picked colours (added 2026-12-16; Mission Control was removed the same day, and a
-  device that had it opens in Locked In). The points sit on a colour wheel: the angle is the hue, further out is
-  stronger. One point is a plain tint, two a diagonal gradient, three a gradient from corner to corner. The first
-  colour also sets the accent. Grain goes from none to strong. Picked colours are never darker than the light
-  version's paper (or lighter than the dark version's background), and the accent is chosen to stay at 4.5:1,
-  so text rules still hold.
+  device that had it opens in Life Hub, the default for new devices). They are picked on a dotted pad like Zen
+  browser's: the big dot is the main colour (angle = hue, distance from the middle = strength) and up to two smaller
+  dots sit at a harmony angle from it at the same distance (opposite, neighbour, split, neighbours, triad, or free).
+  The gradient leads with the main colour and shows through the sidebar and bars; the main colour sets the accent.
+  Grain goes from none to strong. Picked colours stay light (or dark) enough that every text colour on the page,
+  grain specks included, keeps 4.5:1, and the accent is chosen to keep 4.5:1 on every background it sits on.
+- Type rule for both themes (2026-12-16, to make the app feel cohesive): at most two families, hierarchy from size
+  and weight, monospace only for code. A note's own font choice (serif, mono, rounded, handwriting) is the
+  writer's and is left alone.
 - The theme is set per device. Life Hub also offers Light / Dark / System; Locked In is dark only. It is chosen in Settings → Appearance.
 
 ```
