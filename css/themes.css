@@ -233,9 +233,13 @@ html[data-theme="locked"] :is(.item.done .title,.h-row.ok .h-label>span,.h-tile.
 html[data-theme="locked"] .h-rows{gap:2px}
 
 /* ===== Life Hub with picked colours (js/theme-init.js sets the values): a gradient and grain behind the page.
-   Both sit under everything, on their own fixed layers, so scrolling on a phone doesn't repaint them. ===== */
+   Both sit under everything, on the page root's own fixed layers (body::before is the status-bar strip), so scrolling on a phone doesn't repaint them. ===== */
 html[data-tint]{background:var(--bg)}
 html[data-tint] body{background:transparent}
-html[data-tint] body::before,html[data-tint] body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
-html[data-tint] body::before{background:var(--tint-bg)}
-html[data-tint] body::after{opacity:var(--grain);mix-blend-mode:overlay;background-size:180px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+html[data-tint]::before,html[data-tint]::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+html[data-tint]::before{background:var(--tint-bg)}
+html[data-tint]::after{opacity:var(--grain);mix-blend-mode:overlay;background-size:180px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncG type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncB type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* The gradient shows all the way round, like Zen: the sidebar and bars let it through; cards stay solid. */
+html[data-tint] .sidebar{background:color-mix(in srgb,var(--surface) 45%,transparent);border-right-color:color-mix(in srgb,var(--line) 60%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+html[data-tint] .topbar{background:color-mix(in srgb,var(--bg) 35%,transparent);border-bottom-color:color-mix(in srgb,var(--line) 50%,transparent)}
+html[data-tint] .bottomnav{background:color-mix(in srgb,var(--surface) 55%,transparent);border-top-color:color-mix(in srgb,var(--line) 60%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}

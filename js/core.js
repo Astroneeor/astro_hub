@@ -211,6 +211,7 @@ function withUndo(label, doIt, revert) { doIt(); toast(label, { undo: revert });
 
 /* ---------------- icons ---------------- */
 const ICONS = {
+  harmony: '<circle cx="12" cy="6.5" r="2.6"/><circle cx="6.5" cy="16.5" r="2.6"/><circle cx="17.5" cy="16.5" r="2.6"/>',
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
   tasks: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
@@ -607,9 +608,9 @@ const App = {
     SaveStatus.refresh();
   },
   /* the choice itself lives in theme-init.js (Look); these are its buttons */
-  themeButtons() {
+  themeButtons(modes = true) {
     const seg = (act, label, items, on, hide) => `<div class="segmented" role="group" aria-label="${label}"${hide ? ' hidden' : ''}>${Object.entries(items).map(([id, name]) => `<button type="button" data-act="${act}" data-${act}="${id}" aria-pressed="${id === on}">${name}</button>`).join('')}</div>`;
-    return `<div class="theme-pick">${seg('theme', 'Theme', Object.fromEntries(Object.entries(Look.THEMES).map(([id, t]) => [id, t.label])), Look.theme())}${seg('mode', 'Light or dark', Look.MODES, Look.mode(), !Look.hasModes())}</div>`;
+    return `<div class="theme-pick">${seg('theme', 'Theme', Object.fromEntries(Object.entries(Look.THEMES).map(([id, t]) => [id, t.label])), Look.theme())}${modes ? seg('mode', 'Light or dark', Look.MODES, Look.mode(), !Look.hasModes()) : ''}</div>`;
   },
   refreshTheme() {
     $$('[data-act="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === Look.theme())));

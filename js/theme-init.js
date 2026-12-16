@@ -26,31 +26,38 @@ var Look = (function () {
   function hex(c) { return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
   /* The lightness closest to `from` (walking towards `to`) where ok() holds. */
   function fit(h, s, from, to, ok) { var steps = 200; for (var i = 0; i <= steps; i++) { var l = from + (to - from) * i / steps; var c = rgb(h, s, l); if (ok(c)) return c; } return rgb(h, s, to); }
-  // Text in Life Hub was tuned against its own backgrounds, so a picked colour is never darker (light) or lighter
-  // (dark) than those. A little extra in light, because a gradient between two colours dips slightly in the middle.
-  var PAPER = 0.8969 + 0.02, NIGHT = 0.0140;
+  // The darkest page (light) or lightest page (dark) on which every text colour Life Hub puts straight on the page
+  // still reaches 4.5:1 is 0.828 and 0.0336 (worked out from its palette); these keep a margin for the grain and for
+  // the slight dip in the middle of a gradient.
+  var PAPER = 0.86, NIGHT = 0.028;
   var SURFACE = { light: [255, 254, 251], dark: [38, 41, 38] }, ON = { light: [255, 255, 255], dark: [24, 32, 26] };
   function tintVars(shown) {
     var dark = shown === 'dark';
+    // Grain is drawn with "overlay" from the strongest speck to none: in light it can darken a colour to
+    // v - g(255 - v), in dark lighten it to v(1 + g). The specks have to stay readable too, so more grain means
+    // paler (light) or deeper (dark) colours.
+    var g = Math.round(colors.grain * 100) / 100 * (dark ? 0.45 : 1);
+    var speck = function (c) { return c.map(function (v) { return Math.round(dark ? Math.min(255, v * (1 + g)) : v - g * (255 - v)); }); };
     var cols = colors.pts.map(function (p) {
-      return dark ? fit(p[0], p[1], 0.5, 0, function (c) { return lum(c) <= NIGHT; })
-        : fit(p[0], p[1], 0.5, 1, function (c) { return lum(c) >= PAPER; });
+      return dark ? fit(p[0], p[1], 0.5, 0, function (c) { return lum(c) <= NIGHT && lum(speck(c)) <= 0.031; })
+        : fit(p[0], p[1], 0.5, 1, function (c) { return lum(c) >= PAPER && lum(speck(c)) >= 0.835; });
     });
     var h = colors.pts[0][0], s = Math.min(0.6, Math.max(0.18, colors.pts[0][1]));
     // the accent: as much colour as still reads, with white (light) or near-black (dark) on it, and as link text
     var accent = dark ? fit(h, s, 0.3, 0.85, function (c) { return ratio(c.map(function (v) { return Math.round(v * 0.95); }), ON.dark) >= 4.6; }) /* still readable when hover dims it 5% */ : fit(h, s, 0.7, 0.2, function (c) { return ratio(c, ON.light) >= 4.6; });
     var soft = dark ? rgb(h, s * 0.5, 0.17) : rgb(h, s * 0.6, 0.92);
     // links and selected items in the accent sit on cards, on the soft accent and on the page itself: readable on all of them
-    var backs = [dark ? SURFACE.dark : SURFACE.light, soft].concat(cols);
+    var backs = [dark ? SURFACE.dark : SURFACE.light, soft].concat(cols, cols.map(speck));
     var reads = function (c) { return backs.every(function (b) { return ratio(c, b) >= 4.6; }); };
     var ink = dark ? fit(h, s, 0.4, 0.95, reads) : fit(h, s, 0.6, 0.1, reads);
     var c = cols.map(hex), bg;
+    // the main colour leads from the top left; the others come in towards the bottom and the top right
     if (c.length === 1) bg = 'linear-gradient(' + c[0] + ',' + c[0] + ')';
-    else if (c.length === 2) bg = 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')';
-    else bg = 'radial-gradient(circle at 0% 0%,' + c[0] + ',transparent 70%),radial-gradient(circle at 100% 100%,' + c[2] + ',transparent 70%),linear-gradient(' + c[1] + ',' + c[1] + ')';
+    else if (c.length === 2) bg = 'linear-gradient(155deg,' + c[0] + ' 15%,' + c[1] + ' 100%)';
+    else bg = 'radial-gradient(ellipse 70% 60% at 100% 0%,' + c[2] + ' 0%,transparent 100%),linear-gradient(155deg,' + c[0] + ' 15%,' + c[1] + ' 100%)';
     shownTint = c;
     return { '--bg': c[0], '--tint-bg': bg, '--accent': hex(accent), '--accent-ink': hex(ink), '--focus': hex(ink), '--accent-soft': hex(soft),
-      '--accent-ring': 'rgba(' + accent.join(',') + ',.35)', '--grain': String(Math.round(colors.grain * 100) / 100 * (dark ? 0.14 : 0.1)) };
+      '--accent-ring': 'rgba(' + accent.join(',') + ',.35)', '--grain': String(g) };
   }
   var TINT_KEYS = ['--bg', '--tint-bg', '--accent', '--accent-ink', '--focus', '--accent-soft', '--accent-ring', '--grain'];
 
@@ -73,7 +80,7 @@ var Look = (function () {
     var pts = (c && Array.isArray(c.pts) ? c.pts : []).filter(function (p) { return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]); }).slice(0, 3)
       .map(function (p) { return [((+p[0] % 360) + 360) % 360, Math.min(1, Math.max(0, +p[1]))]; });
     var g = c && isFinite(c.grain) ? Math.min(1, Math.max(0, +c.grain)) : 0;
-    return { pts: pts, grain: g };
+    return { pts: pts, grain: g, harmony: c && typeof c.harmony === 'string' ? c.harmony.slice(0, 20) : '' };
   }
   if (own(THEMES, read('station.theme'))) theme = read('station.theme');
   if (own(MODES, read('station.mode'))) mode = read('station.mode');
@@ -89,7 +96,7 @@ var Look = (function () {
     hasModes: function () { return !!THEMES[theme].bar.light; },
     setTheme: function (t) { if (own(THEMES, t)) { theme = t; save('station.theme', t); apply(); } },
     setMode: function (m) { if (own(MODES, m)) { mode = m; save('station.mode', m); apply(); } },
-    colors: function () { return { pts: colors.pts.map(function (p) { return p.slice(); }), grain: colors.grain }; },
+    colors: function () { return { pts: colors.pts.map(function (p) { return p.slice(); }), grain: colors.grain, harmony: colors.harmony }; },
     /* keep: false while dragging, so the device only saves once at the end */
     setColors: function (c, keep) { colors = clean(c); if (keep !== false) save('station.colors', JSON.stringify(colors)); apply(); },
     tintColors: function () { return shownTint.slice(); },

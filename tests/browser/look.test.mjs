@@ -128,7 +128,7 @@ describe('theme switch', () => {
       const page = await openApp(browser, app.url, { width }); await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' }); await page.evaluate(open); await page.waitForTimeout(120);
       const look = async () => { await page.evaluate(() => App.go('home')); await page.waitForTimeout(80); const s = await life(page); await page.evaluate(open); await page.waitForTimeout(80); return s; };
       await page.locator(`${scope} [data-act="theme"][data-theme="lifehub"]`).click();
-      const modes = page.locator(`${scope} [data-act="mode"]:visible`); assert.deepEqual(await modes.allTextContents(), ['Light', 'Dark', 'System']);
+      const modes = page.locator(`${scope} [data-act="mode"]:visible`); assert.deepEqual(await modes.allTextContents(), ['System', 'Light', 'Dark']);
       const pressed = () => page.locator(`${scope} [data-act="mode"][aria-pressed="true"]`).textContent();
       assert.equal(await pressed(), 'System'); assert.deepEqual(await look(), LIGHT);
       await page.emulateMedia({ colorScheme: 'dark' }); assert.deepEqual(await look(), DARK, 'it follows the device while open');
@@ -145,56 +145,79 @@ describe('theme switch', () => {
   });
 });
 
-test('Life Hub colours: one to three points make a gradient, with grain, and text stays readable', async () => {
+test('Life Hub colours: a main colour and up to two in harmony, a gradient, grain, and text stays readable', async () => {
   const b = await launch(); const srv = await serveDir(ROOT);
   try {
     const page = await openApp(b, srv.url, { width: 390, theme: 'lifehub-light' }); await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.evaluate(() => App.go('settings')); await page.waitForTimeout(120);
     const wheel = page.locator('#tintWheel'); await wheel.evaluate((e) => e.scrollIntoView({ block: 'center' })); const box = await wheel.boundingBox(); // clear of the bottom bar
-    const at = (deg, r) => [box.x + box.width / 2 + Math.cos(deg * Math.PI / 180) * r * box.width / 2, box.y + box.height / 2 + Math.sin(deg * Math.PI / 180) * r * box.height / 2];
+    const at = (deg, r) => [box.x + box.width / 2 + Math.cos(deg * Math.PI / 180) * r * 0.76 * box.width / 2, box.y + box.height / 2 + Math.sin(deg * Math.PI / 180) * r * 0.76 * box.height / 2];
     const look = () => page.evaluate(() => {
       const css = getComputedStyle(document.documentElement); const hex = (v) => v.trim();
       const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
       const lum = (h) => { let x = h.replace('#', ''); if (x.length === 3) x = [...x].map((c) => c + c).join(''); const n = parseInt(x, 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
       const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-      return { tint: document.documentElement.hasAttribute('data-tint'), colors: Look.tintColors(), pts: Look.colors().pts.length, grain: Look.colors().grain,
+      const c = Look.colors();
+      return { tint: document.documentElement.hasAttribute('data-tint'), colors: Look.tintColors(), pts: c.pts, harmony: c.harmony, grain: c.grain,
         bg: css.getPropertyValue('--tint-bg'), lums: Look.tintColors().map(lum), accent: hex(css.getPropertyValue('--accent')),
         onAccent: ratio(hex(css.getPropertyValue('--accent')), hex(css.getPropertyValue('--on-accent'))), ink: ratio(hex(css.getPropertyValue('--accent-ink')), hex(css.getPropertyValue('--surface'))),
         grainShown: parseFloat(css.getPropertyValue('--grain') || '0'), mode: document.documentElement.dataset.mode };
     });
+    const hues = (l) => l.pts.map((p) => Math.round(p[0]));
     let l = await look(); assert.equal(l.tint, false, 'starts as the original'); assert.equal(l.accent, '#607c64');
-    for (const [d, r] of [[0, 0.8], [120, 0.8], [240, 0.8], [60, 0.8]]) { const [x, y] = at(d, r); await page.mouse.click(x, y); }
-    assert.equal(await page.locator('.tint-dot').count(), 3, 'three points at most');
-    l = await look(); assert.equal(l.tint, true); assert.equal(l.pts, 3); assert.match(l.bg, /gradient/);
-    const paper = 0.894; // the original light background's brightness: text was tuned against it
-    assert.ok(l.lums.every((v) => v >= paper), 'picked colours never make the page darker than the original: ' + l.lums);
+
+    // the first tap is the main colour (the big dot); the next two are placed by the harmony, like Zen
+    let [x, y] = at(0, 0.8); await page.mouse.click(x, y);
+    assert.equal(await page.locator('.tint-dot.tint-main').count(), 1);
+    l = await look(); assert.equal(l.pts.length, 1); assert.equal(Math.round(l.pts[0][1] * 10), 8);
+    for (const d of [100, 200, 300]) { [x, y] = at(d, 0.5); await page.mouse.click(x, y); }
+    assert.equal(await page.locator('.tint-dot').count(), 3, 'three colours at most');
+    const big = await page.locator('.tint-dot.tint-main i').boundingBox(), small = await page.locator('.tint-dot:not(.tint-main) i').first().boundingBox();
+    assert.ok(big.width > small.width + 8, 'the main colour is the big dot');
+    l = await look(); assert.equal(l.harmony, 'split'); assert.deepEqual(hues(l), [0, 150, 210]); assert.ok(l.pts.every((p) => p[1] === l.pts[0][1]), 'followers sit at the main colour\'s strength');
+    assert.equal(l.tint, true); assert.match(l.bg, /gradient/); assert.equal(new Set(l.colors).size, 3, 'three different colours on the page');
+    assert.ok(l.lums.every((v) => v >= 0.85), 'colours stay light enough for every text colour on the page: ' + l.lums);
+    assert.ok(Math.min(...l.lums) < 0.9, 'and are strong enough to see: ' + l.lums);
     assert.ok(l.onAccent >= 4.5 && l.ink >= 4.5, `buttons and links stay readable (${l.onAccent.toFixed(2)}, ${l.ink.toFixed(2)})`);
-    assert.notEqual(l.accent, '#607c64', 'the accent follows the first colour');
+    assert.notEqual(l.accent, '#607c64', 'the accent follows the main colour');
 
-    // drag a point, then move it with the keyboard
-    const before = await page.evaluate(() => Look.colors().pts[0][0]);
-    const dot = page.locator('.tint-dot').first(); const db = await dot.boundingBox(); const [tx, ty] = at(90, 0.5);
-    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2); await page.mouse.down(); await page.mouse.move(tx, ty, { steps: 5 }); await page.mouse.up();
-    const dragged = await page.evaluate(() => Look.colors().pts[0][0]); assert.notEqual(Math.round(dragged), Math.round(before));
-    await dot.focus(); await page.keyboard.press('ArrowRight');
-    assert.equal(Math.round(await page.evaluate(() => Look.colors().pts[0][0])), (Math.round(dragged) + 5) % 360);
+    assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('.bottomnav')).backgroundColor.includes('/') || /rgba\(.*, 0\.\d+\)$/.test(getComputedStyle(document.querySelector('.bottomnav')).backgroundColor)), 'the gradient shows through the bottom bar');
+    // the harmony button steps through the ones that fit three colours
+    await page.click('[data-act="tintHarmony"]'); l = await look(); assert.equal(l.harmony, 'analogous'); assert.deepEqual(hues(l), [0, 50, 310]);
+    await page.click('[data-act="tintHarmony"]'); l = await look(); assert.equal(l.harmony, 'triadic'); assert.deepEqual(hues(l), [0, 120, 240]);
 
-    // remove one, add grain
-    await dot.click(); await page.click('[data-act="tintRemove"]'); assert.equal(await page.locator('.tint-dot').count(), 2);
+    // dragging the main colour swings the others round with it
+    const main = page.locator('.tint-dot.tint-main'); let db = await main.boundingBox(); [x, y] = at(90, 0.6);
+    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2); await page.mouse.down(); await page.mouse.move(x, y, { steps: 6 }); await page.mouse.up();
+    l = await look(); const h0 = Math.round(l.pts[0][0]); assert.ok(Math.abs(h0 - 90) <= 3, 'main moved: ' + h0);
+    assert.deepEqual(hues(l).slice(1), [(h0 + 120) % 360, (h0 + 240) % 360]); assert.ok(l.pts.every((p) => p[1] === l.pts[0][1]));
+    await main.focus(); await page.keyboard.press('ArrowRight'); l = await look(); assert.deepEqual(hues(l), [(h0 + 5) % 360, (h0 + 125) % 360, (h0 + 245) % 360]);
+
+    // pulling a follower away sets the colours free; the main one stays put
+    const before = l.pts[0]; const f = page.locator('.tint-dot[data-i="2"]'); db = await f.boundingBox(); [x, y] = at(200, 0.3);
+    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2); await page.mouse.down(); await page.mouse.move(x, y, { steps: 6 }); await page.mouse.up();
+    l = await look(); assert.equal(l.harmony, 'free'); assert.deepEqual(l.pts[0], before); assert.ok(Math.abs(Math.round(l.pts[2][0]) - 200) <= 3); assert.ok(l.pts[2][1] < 0.4);
+
+    // remove the selected one, then two colours: opposite, neighbour or free
+    await page.click('[data-act="tintRemove"]'); l = await look(); assert.equal(l.pts.length, 2);
+    await page.click('[data-act="tintHarmony"]'); l = await look(); assert.equal(l.harmony, 'complementary'); assert.equal(Math.round(l.pts[1][0]), (Math.round(l.pts[0][0]) + 180) % 360);
+
+    // grain you can see
     await page.locator('#tintGrain').fill('100'); await page.locator('#tintGrain').dispatchEvent('change');
-    l = await look(); assert.equal(l.grain, 1); assert.ok(l.grainShown > 0);
+    l = await look(); assert.equal(l.grain, 1); assert.ok(l.grainShown >= 0.4, 'full grain is strong: ' + l.grainShown);
 
     // kept on this device
-    await page.reload(); await page.waitForSelector('#content > *'); l = await look(); assert.equal(l.pts, 2); assert.equal(l.tint, true);
+    await page.reload(); await page.waitForSelector('#content > *'); l = await look(); assert.equal(l.pts.length, 2); assert.equal(l.harmony, 'complementary'); assert.equal(l.tint, true);
 
     // dark: the same colours, kept dark enough for light text
     await page.evaluate(() => App.go('settings')); await page.waitForTimeout(100); await page.locator('#content [data-act="mode"][data-mode="dark"]').click(); await page.waitForTimeout(60);
-    l = await look(); assert.equal(l.mode, 'dark'); assert.ok(l.lums.every((v) => v <= 0.0145), 'never lighter than the original dark background: ' + l.lums);
+    l = await look(); assert.equal(l.mode, 'dark'); assert.ok(l.lums.every((v) => v <= 0.03), 'dark enough for every light text colour: ' + l.lums);
     assert.ok(l.onAccent >= 4.5 && l.ink >= 4.5, 'dark buttons and links stay readable');
 
-    // back to the original, and Locked In ignores the colours
-    await page.click('[data-act="tintPreset"][data-preset="original"]'); l = await look(); assert.equal(l.tint, false); assert.equal(l.accent, '#8db292');
-    await page.click('[data-act="tintPreset"][data-preset="sunset"]'); assert.equal((await look()).tint, true);
+    // a swatch sets the main colour and the others follow; the first swatch is the original; Locked In ignores the colours
+    await page.click('[data-act="tintSwatch"][data-swatch="orange"]'); l = await look(); assert.equal(l.pts.length, 2); assert.equal(Math.round(l.pts[0][0]), 20); assert.equal(Math.round(l.pts[1][0]), 200);
+    await page.click('[data-act="tintSwatch"][data-swatch="original"]'); l = await look(); assert.equal(l.tint, false); assert.equal(l.accent, '#8db292');
+    await page.click('[data-act="tintSwatch"][data-swatch="sky"]'); l = await look(); assert.equal(l.tint, true); assert.equal(l.pts.length, 1);
     await page.locator('#content [data-act="theme"][data-theme="locked"]').click(); await page.waitForTimeout(60);
     assert.equal((await look()).tint, false); assert.equal(await page.locator('#tintWheel:visible').count(), 0);
     assert.deepEqual(page.errors, []);
