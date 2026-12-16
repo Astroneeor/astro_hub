@@ -24,6 +24,7 @@ services:
       STATION_MASTER_KEY_1: ${STATION_MASTER_KEY_1:?missing}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-} # feature requests; the same key the sign-in emails use
     networks:
       - station-net
       - coolify

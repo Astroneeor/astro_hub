@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'not_found'
   | 'forbidden'
   | 'conflict'
+  | 'slow_down'
   | 'unavailable';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -20,6 +21,7 @@ const STATUS: Record<ErrorCode, number> = {
   not_found: 404,
   forbidden: 403,
   conflict: 409,
+  slow_down: 429,
   unavailable: 503,
 };
 

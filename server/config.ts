@@ -8,6 +8,11 @@ export interface Config {
   turnstileSiteKey: string;
   googleEnabled: boolean;
   publicUrl: string;
+  /** Feature requests (server/feedback.ts).  No key: the form says requests aren't set up. */
+  resendKey: string;
+  resendUrl: string;
+  feedbackTo: string;
+  feedbackFrom: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -52,5 +57,9 @@ export async function loadConfig(env: Env): Promise<Config> {
     currentKey: Math.max(...keys.keys()),
     turnstileSiteKey: env.TURNSTILE_SITE_KEY?.trim() ?? '',
     googleEnabled: env.GOOGLE_ENABLED === 'true',
+    resendKey: env.RESEND_API_KEY?.trim() ?? '',
+    resendUrl: env.RESEND_URL?.trim() || 'https://api.resend.com/emails',
+    feedbackTo: env.FEEDBACK_TO?.trim() || 'support@neeorlab.dev',
+    feedbackFrom: env.FEEDBACK_FROM?.trim() || 'Station requests <requests@neeorlab.dev>',
   };
 }

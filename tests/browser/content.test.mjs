@@ -14,7 +14,7 @@ const profile = async (who, setup) => { const ctx = await browser.newContext({ v
 const fresh = async (setup) => profile(await app.account(), setup);
 const settle = (page) => page.waitForFunction(() => !Store.dirty.size && !Supa.busy);
 const go = (page, id) => page.evaluate((p) => { App.go(p); App.renderPage(); }, id);
-const addon = async (page, id, on) => { await go(page, 'settings'); const box = page.locator(`[data-act="addonToggle"][data-id="${id}"]`); assert.equal(await box.isChecked(), !on); await box.click(); await page.waitForTimeout(50); assert.equal(await box.isChecked(), on); }; // the click redraws the page, so setChecked can't follow it
+const addon = async (page, id, on) => { await go(page, 'settings'); await page.click('#content [data-act="addonLibrary"]'); const card = page.locator(`.modal .lib-card:has([data-id="${id}"])`); await card.locator(on ? '[data-act="addonAdd"]' : '[data-act="addonRemove"]').click(); if (!on) await page.click('.modal [data-ok]'); await card.locator(on ? '[data-act="addonRemove"]' : '[data-act="addonAdd"]').waitFor(); await page.evaluate(() => Modal.closeAll()); }; // through the library, as a person would
 const nav = (page) => page.locator('#navgroups').innerText();
 const PERSONAL = /Saahim|Life Hub|MSc|multiple sclerosis|MRI|Substack|claude\.ai/;
 
@@ -107,9 +107,9 @@ test('closing the app halfway through set-up asks again and still adds the start
   const who = await app.account(); const ctx = await browser.newContext(); const page = await ctx.newPage();
   await page.goto(app.url); await page.fill('#acEmail', who.email); await page.fill('#acPass', who.password); await page.click('#acGo');
   await page.waitForSelector('#account[data-screen="name"]'); await page.reload(); await page.waitForSelector('#account[data-screen="name"]');
-  await page.fill('#acName', 'Sam'); await page.click('#acGo'); await page.waitForSelector('#account[data-screen="addons"]');
-  for (const id of ['hard75', 'islam', 'gymRotation']) assert.equal(await page.isChecked(`input[name="addon"][value="${id}"]`), false, id);
-  await page.check('input[name="addon"][value="islam"]'); await page.click('#acGo'); await page.waitForSelector('#content > *');
+  await page.fill('#acName', 'Sam'); await page.click('#acGo'); await page.waitForSelector('#content > *');
+  assert.deepEqual(await page.evaluate(() => Settings.get().addons), [], 'nothing added until chosen in the library');
+  await page.evaluate(() => { Addons.set('islam', true); App.renderNav(); bump(); });
   assert.match(await nav(page), /Islam/); assert.ok(await page.evaluate(() => Store.all('habits').length > 1)); await ctx.close();
 });
 

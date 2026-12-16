@@ -42,6 +42,13 @@ docker exec -i supabase-station-db psql -U postgres -d postgres -v ON_ERROR_STOP
 - Google: a separate Google Cloud project → OAuth client → Web application, with the return address
   `https://station.neeorlab.dev/auth/v1/callback`.
 
+## Feature requests
+
+The "Request a feature" form emails `support@neeorlab.dev` from `requests@neeorlab.dev` through Resend. Station
+uses the same Resend key as the sign-in emails, kept as `RESEND_API_KEY` in `~/docker-stacks/stacks/station/.env`
+(copy it from `SMTP_PASS` in the supabase-station `.env`). `support@` needs a rule in Cloudflare → Email Routing.
+Change the addresses with `FEEDBACK_TO` / `FEEDBACK_FROM`. Without a key the form says requests aren't set up.
+
 ## Open or close sign-ups
 
 Only open them with Turnstile on. In `~/docker-stacks/stacks/supabase-station/.env` set `DISABLE_SIGNUP` to `false`

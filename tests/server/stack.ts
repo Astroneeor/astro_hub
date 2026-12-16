@@ -18,10 +18,13 @@ const b64 = (v: Uint8Array | string) =>
     .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
 /** A token like GoTrue's, signed with the stack's secret (or a wrong one). */
-export async function token(sub: string, { exp = 3600, secret = env('TEST_JWT_SECRET') } = {}): Promise<string> {
+export async function token(
+  sub: string,
+  { exp = 3600, secret = env('TEST_JWT_SECRET'), claims = {} as Record<string, unknown> } = {},
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const body = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' })) + '.' +
-    b64(JSON.stringify({ sub, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + exp }));
+    b64(JSON.stringify({ sub, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + exp, ...claims }));
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),

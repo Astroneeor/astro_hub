@@ -243,6 +243,8 @@ export const SCENES = {
   dialog: async (page) => { await go(page, 'tasks'); await page.evaluate(() => { confirmDialog({ title: 'Delete this task?', text: 'You can undo for a few seconds afterwards.', confirmLabel: 'Delete' }); }); return '.overlay'; },
   menu: async (page) => { await go(page, 'tasks'); await page.evaluate(() => document.querySelector('[data-act="recMenu"]').click()); return '.menu'; },
   'project colour menu': async (page) => { await page.evaluate(() => Actions.projectOpen({ id: 'look-picked' })); await page.waitForTimeout(80); await page.evaluate(() => document.querySelector('[data-act="projectColor"]').click()); return '.menu'; },
+  'add-on library': async (page) => { await go(page, 'settings'); await page.evaluate(() => { Addons.set('hard75', true); Actions.addonLibrary(); }); return '.overlay'; },
+  'feature request': async (page) => { await go(page, 'settings'); await page.evaluate(() => Actions.featureRequest({ kind: 'addon' })); return '.overlay'; },
   toast: async (page) => { await go(page, 'home'); await page.evaluate(() => toast('Completed', { undo() {} })); return '#toasts'; },
   capture: async (page) => { await go(page, 'home'); await page.evaluate(() => QuickCapture.open()); return '.overlay'; },
   more: async (page) => { await go(page, 'home'); await page.evaluate(() => App.moreSheet()); return '.overlay'; },
@@ -273,7 +275,7 @@ export const SCENES = {
   notices: async (page) => {
     await page.evaluate(() => { document.querySelector('#content').innerHTML = `<div class="stack">${['', 'ok', 'info', 'warn', 'danger'].map((c) => `<div class="notice ${c}">A ${c || 'plain'} notice.</div>`).join('')}<div class="row">${['', 'ok', 'info', 'warn', 'danger', 'accent', 'due', 'planned'].map((c) => `<span class="pill ${c}">${c || 'plain'}</span>`).join('')}</div><div class="row"><button class="btn primary">Save</button><button class="btn">Cancel</button><button class="btn danger">Delete</button><button class="btn ghost">More</button><button class="btn" disabled>Wait</button></div><div class="field"><label for="lkf">Email</label><input class="input" id="lkf" placeholder="you@example.com"><span class="help">Only used to sign in.</span></div><label class="check"><input type="checkbox" checked>Remember this</label></div>`; }); return 'body';
   },
-  ...Object.fromEntries(['signin', 'signup', 'code', 'newpass', 'forgot', 'expired', 'wait', 'retry', 'name', 'addons'].map((id) => [`account: ${id}`, async (page) => {
+  ...Object.fromEntries(['signin', 'signup', 'code', 'newpass', 'forgot', 'expired', 'wait', 'retry', 'name'].map((id) => [`account: ${id}`, async (page) => {
     await page.evaluate((x) => { localStorage.setItem('station.pending', JSON.stringify({ email: 'someone@station.test', type: 'signup', at: Date.now() })); Account.show(x, { message: x === 'signin' ? 'Wrong email or password.' : '' }); }, id); return 'body';
   }])),
 };

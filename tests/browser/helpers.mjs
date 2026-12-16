@@ -93,10 +93,9 @@ export async function startStation({ env = {}, stackEnv = {} } = {}) {
 export async function setUp(page, { name = 'Someone', addons = [] } = {}) {
   await page.waitForSelector('#content > *, #account[data-screen="name"]');
   if (await page.locator('#account[data-screen="name"]').count()) {
-    await page.fill('#acName', name); await page.click('#acGo');
-    await page.waitForSelector('#account[data-screen="addons"]');
-    for (const id of addons) await page.check(`input[name="addon"][value="${id}"]`);
-    await page.click('#acGo'); await page.waitForSelector('#content > *');
+    await page.fill('#acName', name); await page.click('#acGo'); await page.waitForSelector('#content > *');
+    // add-ons come from the library in Settings (tests/browser/library.test.mjs drives the real screen)
+    if (addons.length) await page.evaluate((ids) => { ids.forEach((id) => Addons.set(id, true)); App.renderNav(); bump(); }, addons);
   }
 }
 

@@ -1703,3 +1703,16 @@ td[data-differs]::after{content:" (differs)";color:var(--muted);font-weight:400}
 .evchip.ext,.cal-week .evblock.ext{background:transparent;border:1px dashed var(--line-strong);border-left:3px solid var(--muted);color:var(--muted)}
 .evchip.ext::before,.evblock.ext strong::before{background:transparent;border:1.5px dashed var(--muted)}
 .kmk.ext{background:transparent;border:1.5px dashed var(--muted)}
+
+/* add-on library (js/addons.js) */
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.lib-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surface)}
+.lib-card.on{border-color:var(--line-strong)}
+.lib-card h3{margin:0;font-size:1rem}
+.lib-card .row{margin-top:auto}
+.lib-ic{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:var(--r-m);background:var(--surface-2);flex:0 0 auto}
+.lib-adds{margin:0;padding-left:18px}
+.lib-adds li{margin-bottom:2px}
+.lib-ask{border-style:dashed}
+#frForm fieldset{border:0;padding:0;margin:0}
+#frForm legend{font-weight:600;font-size:.85rem;margin-bottom:6px}
