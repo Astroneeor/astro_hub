@@ -2,8 +2,10 @@ import { handleApi } from './api.ts';
 import { handleAuth } from './auth_proxy.ts';
 import { serveFeed } from './calendar.ts';
 import { type Config, loadConfig } from './config.ts';
+import { handleMcp } from './mcp.ts';
 import { loadStatic } from './static.ts';
 import { ApiError } from './supabase.ts';
+import { handleV1 } from './v1.ts';
 
 const TURNSTILE = 'https://challenges.cloudflare.com';
 /** Video sites the Gym section can show inside the app (Embed in js/gym.js). */
@@ -47,6 +49,8 @@ export async function createHandler(cfg: Config, root: string): Promise<(req: Re
     if (pathname === '/config.json') return Response.json(publicConfig, { headers: { 'cache-control': 'no-store' } });
     if (pathname.startsWith('/api/')) return await handleApi(req, cfg);
     if (pathname.startsWith('/auth/')) return await handleAuth(req, cfg);
+    if (pathname.startsWith('/v1/')) return await handleV1(req, cfg);
+    if (pathname === '/mcp') return await handleMcp(req, cfg);
     if (pathname.startsWith('/cal/')) return await serveFeed(req, cfg);
     return await files.serve(req);
   }

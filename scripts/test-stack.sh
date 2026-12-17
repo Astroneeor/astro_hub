@@ -52,7 +52,7 @@ docker run -d --name "$N-storage" --network "$N" -e ANON_KEY="$ANON" -e SERVICE_
   supabase/storage-api:v1.98.7 >/dev/null
 wait_for docker exec "$N-storage" wget -q --spider http://127.0.0.1:5000/status
 wait_for docker exec "$N-auth" wget -q --spider http://127.0.0.1:9999/health
-for _ in 1 2; do sql postgres < "$ROOT/supabase/migrations/0001_station.sql"; done
+for _ in 1 2; do for m in "$ROOT"/supabase/migrations/*.sql; do sql postgres < "$m"; done; done
 docker run -d --name "$N-rest" --network "$N" -e PGRST_DB_URI="postgres://authenticator:$PW@$N-db:5432/postgres" -e PGRST_DB_SCHEMAS=public \
   -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT" postgrest/postgrest:v14.18 >/dev/null
 

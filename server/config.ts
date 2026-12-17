@@ -13,6 +13,8 @@ export interface Config {
   resendUrl: string;
   feedbackTo: string;
   feedbackFrom: string;
+  /** Account ids that may connect assistants (server/connections.ts).  `all` means everyone, empty means nobody. */
+  assistantUsers: string[];
 }
 
 type Env = Record<string, string | undefined>;
@@ -61,5 +63,6 @@ export async function loadConfig(env: Env): Promise<Config> {
     resendUrl: env.RESEND_URL?.trim() || 'https://api.resend.com/emails',
     feedbackTo: env.FEEDBACK_TO?.trim() || 'support@neeorlab.dev',
     feedbackFrom: env.FEEDBACK_FROM?.trim() || 'Station requests <requests@neeorlab.dev>',
+    assistantUsers: (env.ASSISTANT_USERS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   };
 }

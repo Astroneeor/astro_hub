@@ -7,6 +7,7 @@
 #   STATION_SRC            path of the Station git checkout to build from
 #   STATION_MASTER_KEY_1   unlocks everyone's data. Keep a copy in a password manager; never change or remove it
 #   TURNSTILE_SITE_KEY     empty until set with deploy/set-secrets.sh
+#   ASSISTANT_USERS        account ids that may connect assistants, with commas between; `all`, or empty for off
 #   GOOGLE_ENABLED         true once Google sign-in is set up
 services:
   station:
@@ -25,6 +26,7 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
       RESEND_API_KEY: ${RESEND_API_KEY:-} # feature requests; the same key the sign-in emails use
+      ASSISTANT_USERS: ${ASSISTANT_USERS:-} # who may connect assistants: account ids, or all; empty is off
     networks:
       - station-net
       - coolify

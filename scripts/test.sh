@@ -5,7 +5,7 @@
 # Tests that need a database get a throwaway one (scripts/test-stack.sh), removed at the end.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NEEDS_STACK=" db api calendar feedback "
+NEEDS_STACK=" db api calendar feedback connections v1 mcp "
 names=("$@"); [ ${#names[@]} -gt 0 ] || names=($(cd "$ROOT/tests/server" && ls ./*_test.ts | sed 's|^\./||; s|_test\.ts$||'))
 
 files=(); stack=0

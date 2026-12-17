@@ -21,6 +21,7 @@ export async function testConfig(over: Partial<Config> = {}): Promise<Config> {
     resendUrl: 'http://resend.invalid/emails',
     feedbackTo: 'support@neeorlab.dev',
     feedbackFrom: 'Station requests <requests@neeorlab.dev>',
+    assistantUsers: [],
     ...over,
   };
 }
