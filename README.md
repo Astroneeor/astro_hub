@@ -9,8 +9,8 @@ Home Screen). Grew out of Saahim's Life Hub.
 - **The server** (`server/`, Deno) serves those files, passes sign-in to Supabase, and encrypts everything before it
   is stored. The browser only keeps a copy.
 - **The database** is its own Supabase: `supabase/migrations/`.
-- **Assistants and scripts** can read chosen parts through `/mcp` and `/v1`, with a key made in Settings. Off unless the
-  server turns it on (`DEPLOY.md`).
+- **Assistants and scripts** can read chosen parts through `/mcp` and `/v1`, and add or edit if the key allows it, with a key
+  made in Settings. They can't delete. Off unless the server turns it on (`DEPLOY.md`).
 - **Optional parts** (75 Hard, Islam, a gym rotation) are listed in `js/addons.js` and start off.
 
 ## Tests

@@ -186,7 +186,7 @@ Deno.test('only the intended tables and functions are open', opts, async () => {
     (await sql`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
       and has_function_privilege(${role}, p.oid, 'EXECUTE') order by 1`).map((r) => r.proname);
   // the calendar link and access keys: locked data only, by the hash of a link or key
-  assert.deepEqual(await fns('anon'), ['calendar_feed', 'connection_open', 'connection_records']);
+  assert.deepEqual(await fns('anon'), ['calendar_feed', 'connection_open', 'connection_records', 'connection_save']);
   assert.deepEqual(await fns('authenticated'), ['delete_account', 'file_bytes', 'records_page']);
   assert.deepEqual(await fns('supabase_auth_admin'), ['hook_before_user_created']);
   const unpinned = await sql`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace

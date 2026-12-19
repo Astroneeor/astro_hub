@@ -106,15 +106,10 @@ Deno.test('other accounts can’t see, turn off or change a connection', opts, a
   assert.notEqual(
     await rest(`/connections?id=eq.${id}`, a.token, { method: 'PATCH', json: { can_write: true } }),
     204,
-    'nobody can make a key writable',
+    'what a key can do never changes',
   );
   const row = { id: crypto.randomUUID(), user_id: a.id, token_hash: 'a'.repeat(64), sealed: 'x' };
   assert.notEqual(await rest('/connections', b.token, { method: 'POST', json: row }), 201, 'for someone else');
-  assert.notEqual(
-    await rest('/connections', a.token, { method: 'POST', json: { ...row, can_write: true } }),
-    201,
-    'writable from the start',
-  );
   assert.equal((await sql`select can_write w from public.connections where id = ${id}`)[0].w, false);
 });
 
@@ -146,6 +141,8 @@ Deno.test('nonsense and other websites are refused', opts, async () => {
       { ...good, days: 0 },
       { ...good, days: 1.5 },
       { ...good, days: '30' },
+      { ...good, write: 'yes', days: 30 },
+      { ...good, write: true },
     ]
   ) assert.equal(await status(api(u, 'POST', '', bad)), 400, JSON.stringify(bad));
   assert.equal(await status(api(u, 'POST', '', good, app, 'https://evil.test')), 403);

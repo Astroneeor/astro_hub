@@ -24,8 +24,12 @@ export async function save(u: User, ...list: Record<string, unknown>[]) {
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json()).rejected, []);
 }
-export async function newKey(u: User, sections = ['projects', 'tasks', 'notes']): Promise<{ id: string; key: string }> {
-  const r = await asApp(u, 'POST', '/connections', { name: 'test', sections });
+export async function newKey(
+  u: User,
+  sections = ['projects', 'tasks', 'notes'],
+  write = false,
+): Promise<{ id: string; key: string }> {
+  const r = await asApp(u, 'POST', '/connections', { name: 'test', sections, write, days: 30 });
   assert.equal(r.status, 201);
   return await r.json();
 }

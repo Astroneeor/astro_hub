@@ -193,7 +193,7 @@ function gcalLink(it) {
   const dates = it.allDay || !it.startTime ? `${d}/${D.add(it.date, 1).replace(/-/g, '')}` : `${d}T${it.startTime.replace(':', '')}00/${d}T${(it.endTime || D.toTime(D.mins(it.startTime) + 60)).replace(':', '')}00`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(it.title)}&dates=${dates}&ctz=${encodeURIComponent(tz)}&details=${encodeURIComponent((it.notes || '') + '\n(from Station)')}${it.location ? '&location=' + encodeURIComponent(it.location) : ''}`;
 }
-function icsEsc(v) { return String(v || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\;'); }
+function icsEsc(v) { return String(v || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;'); }
 function icsFold(line) {
   if (line.length <= 75 && !/[^\x00-\x7f]/.test(line)) return line;
   const enc = new TextEncoder(); const out = []; let cur = '', bytes = 0;

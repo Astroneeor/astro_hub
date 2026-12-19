@@ -40,7 +40,7 @@ function inline(html: unknown): string {
     return MARKS[name] ?? '';
   }).join('');
 }
-const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' ').trim();
+const oneLine = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
 
 interface Block {
   type: string;
@@ -49,6 +49,7 @@ interface Block {
   indent?: number;
   checked?: boolean;
   rows?: unknown[][];
+  head?: boolean;
   url?: string;
   title?: string;
   caption?: string;
@@ -126,4 +127,92 @@ export function blocksToMarkdown(blocks: Block[]): string {
 export function toMarkdown(rec: Rec): string {
   if (Array.isArray(rec.doc?.blocks)) return blocksToMarkdown(rec.doc.blocks.filter((b: unknown) => b));
   return String((rec.col === 'notes' ? rec.content : rec.notes) ?? '').trim();
+}
+
+/* ---------- the other way: what an assistant writes, as blocks ---------- */
+
+const escape = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/** Whether a link's text names one website while the link goes to another. */
+function misleading(label: string, url: string): boolean {
+  const named = /^(?:https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,})(?:[/:?#]|$)/i.exec(label.replace(/[*_~`]/g, '').trim())?.[1];
+  const real = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1].toLowerCase();
+  if (!real) return false;
+  const bare = (h: string) => h.toLowerCase().replace(/^www\./, '').replace(/:\d+$/, '');
+  return real.includes('@') || (!!named && bare(named) !== bare(real));
+}
+
+/**
+ * One line as the HTML the app keeps in a block.  The app puts this on the page as it is, so everything is escaped
+ * first and only the few tags added below can be in it.  Lengths are limited so no text can make this slow.
+ */
+function inlineHtml(text: string): string {
+  const aside: string[] = []; // code and links, set aside so nothing inside them is changed
+  const later = (html: string) => `\u0000${aside.push(html) - 1}\u0000`;
+  return escape(text.replaceAll('\u0000', ''))
+    .replace(/`([^`]{1,2000})`/g, (_, code) => later(`<code>${code}</code>`))
+    .replace(
+      /\[([^\[\]]{1,500})\]\((https?:\/\/[^\s()]{1,2000}|mailto:[^\s()]{1,300})\)/gi,
+      (_, label, url) =>
+        misleading(label, url) ? `${label} (${url})` : later(`<a href="${url}">`) + label + later('</a>'),
+    )
+    .replace(/\*\*(\S(?:.{0,1000}?\S)?)\*\*/g, '<b>$1</b>')
+    .replace(/~~(\S(?:.{0,1000}?\S)?)~~/g, '<s>$1</s>')
+    .replace(/(^|[\s(>])([*_])(?=[^\s*_])(.{0,1000}?[^\s*_])\2(?=$|[\s).,:;!?<])/g, '$1<i>$3</i>')
+    // deno-lint-ignore no-control-regex
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => aside[Number(i)]);
+}
+
+/** The same reading of Markdown as `fromText` in js/blocks.js, plus bold, italics, code and links.  `plain`: without. */
+export function markdownToBlocks(text: string, plain = false): Block[] {
+  const html = plain ? escape : inlineHtml;
+  const out: Block[] = [];
+  const add = (b: Block) =>
+    void out.push({ id: 'b' + crypto.randomUUID().slice(0, 8), indent: 0, ...b } as Block & { id: string });
+  let code: string[] | null = null;
+  let rows: string[][] | null = null;
+  const endTable = (head = false) => {
+    if (rows) add({ type: 'table', rows, head });
+    rows = null;
+  };
+  let head = false;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const s = raw.trim();
+    if (code) {
+      if (s.startsWith('```')) {
+        add({ type: 'code', text: code.join('\n') });
+        code = null;
+      } else code.push(raw);
+      continue;
+    }
+    if (/^\|.*\|$/.test(s)) {
+      if (rows && /^[\s:|-]+$/.test(s) && s.includes('---')) head = true;
+      else (rows ??= []).push(s.slice(1, -1).split('|').map((c) => html(c.trim())));
+      continue;
+    }
+    endTable(head);
+    head = false;
+    if (s.startsWith('```')) {
+      code = [];
+      continue;
+    }
+    const indent = Math.min(6, Math.floor(/^\s*/.exec(raw)![0].replaceAll('\t', '  ').length / 2));
+    let m: RegExpExecArray | null;
+    if (!s) {
+      const last = out.at(-1);
+      if (last && !(last.type === 'p' && !last.html)) add({ type: 'p', html: '' });
+    } else if ((m = /^(#{1,6})\s+(.*)$/.exec(s))) add({ type: `h${Math.min(3, m[1].length)}`, html: html(m[2]) });
+    else if ((m = /^(?:[-*+]\s+)?\[( |x|X)\]\s*(.*)$/.exec(s))) {
+      add({ type: 'todo', html: html(m[2]), checked: m[1] !== ' ', indent });
+    } else if ((m = /^[-*•+]\s+(.*)$/.exec(s))) add({ type: 'ul', html: html(m[1]), indent });
+    else if ((m = /^\d+[.)]\s+(.*)$/.exec(s))) add({ type: 'ol', html: html(m[1]), indent });
+    else if ((m = /^>\s?(.*)$/.exec(s))) add({ type: 'quote', html: html(m[1]) });
+    else if (/^(-{3,}|\*{3,}|_{3,})$/.test(s)) add({ type: 'divider' });
+    else add({ type: 'p', html: html(s), indent });
+  }
+  endTable(head);
+  if (code) add({ type: 'code', text: (code as string[]).join('\n') });
+  while (out.length && out.at(-1)!.type === 'p' && !out.at(-1)!.html) out.pop();
+  return out;
 }

@@ -15,8 +15,9 @@ export interface Paging {
   cursor?: string;
 }
 
-const TASK_STATUS = ['Inbox', 'Next', 'In Progress', 'Waiting', 'Done'];
-const PROJECT_STATUS = ['Planned', 'Active', 'Paused', 'Completed'];
+export const TASK_STATUS = ['Inbox', 'Next', 'In Progress', 'Waiting', 'Done'];
+export const PROJECT_STATUS = ['Planned', 'Active', 'Paused', 'Completed'];
+export const NOTE_TYPES = ['Idea', 'Meeting', 'Journal', 'Reference', 'Other'];
 const STALE = 7 * 86_400_000;
 const NAMES: Record<Section, string> = {
   projects: 'projects',
@@ -27,7 +28,7 @@ const NAMES: Record<Section, string> = {
 const bad = (message: string) => new ApiError('bad_request', message);
 
 const has = (l: Library, s: Section) => l.sections.has(s);
-function need(l: Library, ...any: Section[]) {
+export function need(l: Library, ...any: Section[]) {
   if (!any.some((s) => has(l, s))) {
     throw new ApiError('forbidden', `This connection can’t see ${NAMES[any[0]]}. Its owner can share them in Station.`);
   }
@@ -39,15 +40,15 @@ const missing = (l: Library, ...parts: Section[]) => {
 const when = (ms: unknown) => typeof ms === 'number' && ms > 0 && ms < 8.64e15 ? new Date(ms).toISOString() : undefined;
 const say = (v: unknown) => typeof v === 'string' && v.trim() ? v : undefined;
 const short = (s: string, max: number) => s.length > max ? s.slice(0, max).trimEnd() + '…' : s;
-const same = (a: unknown, b: string) => String(a ?? '').trim().toLowerCase() === b.trim().toLowerCase();
+export const same = (a: unknown, b: string) => String(a ?? '').trim().toLowerCase() === b.trim().toLowerCase();
 
 /** One of the app's own choices, however it is capitalised. */
-function choice(value: string, options: string[], what: string): string {
+export function choice(value: string, options: string[], what: string): string {
   const found = options.find((o) => same(o, value));
   if (!found) throw bad(`Unknown ${what}. Use one of: ${options.join(', ')}.`);
   return found;
 }
-function day(value: string, l: Library, now: Date, what: string): string {
+export function day(value: string, l: Library, now: Date, what: string): string {
   if (same(value, 'today')) return dayIn(l.tz, now);
   if (!isDay(value)) throw bad(`${what} must be a day like 2026-01-31, or "today".`);
   return value;
@@ -69,7 +70,7 @@ function page<T>(all: T[], { limit, cursor }: Paging): { total: number; items: T
 
 /* ---------- tasks ---------- */
 
-const isOpen = (t: Rec) => t.status !== 'Done';
+export const isOpen = (t: Rec) => t.status !== 'Done';
 const dates = (t: Rec) => [t.plannedDate, t.dueDate].filter(isDay).sort();
 const isOverdue = (t: Rec, today: string) => isOpen(t) && !repeats(t) && dates(t).some((d) => d < today);
 const RANK: Record<string, number> = { High: 0, Medium: 1, Low: 2 };
@@ -83,7 +84,7 @@ const leftOn = (t: Rec, date: string) =>
     ? occurrences(t, date).some((first) => !(t.doneDates ?? []).includes(first))
     : isOpen(t) && (t.plannedDate === date || t.dueDate === date);
 
-function taskView(l: Library, t: Rec, today: string) {
+export function taskView(l: Library, t: Rec, today: string) {
   const project = t.projectId ? l.projects.find((p) => p.id === t.projectId) : undefined;
   const notes = toMarkdown(t);
   return {
@@ -145,7 +146,7 @@ export function listTasks(
 /* ---------- projects ---------- */
 
 /** A project by id, or by name, because small models often pass the name. */
-function findProject(l: Library, idOrName: string): Rec {
+export function findProject(l: Library, idOrName: string): Rec {
   need(l, 'projects');
   const byId = l.projects.find((p) => p.id === idOrName);
   if (byId) return byId;

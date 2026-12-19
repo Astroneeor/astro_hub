@@ -102,16 +102,39 @@ A new migration adds `connections` and the tables OAuth needs, with row level se
 
 ## Write endpoints
 
-`POST /tasks`, `PATCH /tasks/:id`, `POST /tasks/:id/complete`, `POST /notes`, `POST /notes/:id/append`,
-`PATCH /projects/:id` (status, next action, target date), `POST /finance/transactions`.
+Built for projects, tasks and notes (`server/edits.ts`): `POST /projects` (with first tasks), `PATCH /projects/:id`,
+`POST /tasks` (one or up to 50), `PATCH /tasks/:id`, `POST /tasks/:id/complete`, `POST /notes`,
+`POST /notes/:id/append`. Creating projects was added to help people set up. Transactions wait for part 3.
 
 - Values are checked against the app's own options, and the app's save rules apply (for example, a done task gets a
   completion time, and completing a repeating task completes one date).
-- An edit states the version it read. If the item changed since, it gets `409` and must read again.
-- `POST` takes an idempotency key, so a retry doesn't add the same transaction twice.
-- Records an assistant changed carry the connection's id, so the app can show "Added by Littlebird".
+- An edit changes only the fields it names. The database saves it only over the version the server read; if that
+  changed meanwhile, the server does the edit again on the newest one, and answers `409` after four tries.
+- Adding something that is already there (an open task with the same title, project and day; a project with the same
+  name; an identical note) returns the existing one, so a retry adds nothing. This replaces idempotency keys.
+- Writing in tasks and notes is added to, never replaced.
+- The app shows "Added by" or "Edited by" with the connection's name. "Edited by" goes once the person changes the item.
+  The old value of an edited field isn't kept.
 - Known limit: Station keeps the newest version of a whole item. An older offline edit on a phone that syncs after an
   assistant's edit still loses. The app's sync rules aren't changed here.
+
+## Protections
+
+Checked against the OWASP MCP Security Cheat Sheet, the MCP security best practices (2026-07-28) and the OWASP API
+Security Top 10 (API3, API4).
+
+| Risk | What stops it |
+|---|---|
+| Code getting onto the page | Text is escaped before the few allowed tags are added; the app escapes the rest; the page's policy runs only Station's own scripts. A browser test fills every field with hostile text and opens every page |
+| Hidden instructions in invisible characters | Removed from everything sent and everything returned (`server/clean.ts`) |
+| Links that lie, pictures that leak | A link whose text names another site shows its real address; Markdown never becomes a picture |
+| A key doing more than allowed | Read-only unless chosen, checked by the server and again by the database. Unknown fields are refused |
+| A stolen or forgotten key | Only a hash is stored; a key that can edit must have an end date (90 days unless changed) |
+| A runaway or tricked assistant | No delete; 500 changed items an hour for an account; 60 requests a minute for a key; marks on what it did |
+| Text that stalls the server | Size limits, and patterns with bounded length |
+
+Not solved, here or anywhere: an assistant can still be talked into a bad edit by visible text it reads. Keeping
+"ask before each change" on in the assistant is the main defence.
 
 ## MCP tools
 
@@ -147,7 +170,7 @@ own privacy policy then applies, and what Station stores about connections.
    Account card. Test with Qwen in LM Studio.
 2. **Browser sign-in:** OAuth and the consent page. Test with Littlebird and Instinct.
 3. **Calendar, finances and other sections.**
-4. **Writes.**
+4. **Writes.** Done for projects, tasks and notes, ahead of parts 2 and 3.
 5. **Public release:** privacy page, terms, setup guide, security review.
 
 Parts 1 to 4 stay behind a server setting, limited to Neeor's account, until part 5 is done.

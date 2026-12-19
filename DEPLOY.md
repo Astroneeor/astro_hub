@@ -36,8 +36,8 @@ for m in supabase/migrations/*.sql; do docker exec -i supabase-station-db psql -
 
 ## Connected assistants
 
-People can make access keys that let an assistant or a script read their projects, tasks and notes, through `/mcp` and
-`/v1`. It is off until `ASSISTANT_USERS` is set in `~/docker-stacks/stacks/station/.env`: account ids with commas between
+People can make access keys that let an assistant or a script read their projects, tasks and notes, and add or edit if
+they allow it, through `/mcp` and `/v1`. It is off until `ASSISTANT_USERS` is set in `~/docker-stacks/stacks/station/.env`: account ids with commas between
 them, or `all`. Clearing it stops every key at once. Find an account's id with:
 
 ```
@@ -90,7 +90,7 @@ tar -C /mnt/storage/data/supabase-station -xzf storage-supabase-station-<date>.t
 cd ~/docker-stacks/stacks/supabase-station && docker compose up -d db                       # wait until it's healthy
 docker exec supabase-station-db psql -U supabase_admin -d postgres -c 'drop schema auth cascade; drop schema storage cascade'
 zcat db-supabase-station-<date>.sql.gz | docker exec -i supabase-station-db psql -U supabase_admin -d postgres
-docker exec -i supabase-station-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < <checkout>/supabase/migrations/0001_station.sql   # then 0002, the same way
+docker exec -i supabase-station-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < <checkout>/supabase/migrations/0001_station.sql   # then 0002 and 0003, the same way
 docker compose up -d && cd ../station && docker compose up -d
 ```
 

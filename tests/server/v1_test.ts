@@ -103,9 +103,9 @@ Deno.test('only keys, only reading, only known options', opts, async () => {
   const { key } = await newKey(u);
   assert.deepEqual(await refused(await get(u.token, '/projects')), [401, 'signed_out'], 'a normal sign-in');
   assert.deepEqual(await refused(await app('/v1/projects')), [401, 'signed_out']);
-  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+  for (const method of ['PUT', 'PATCH', 'DELETE']) {
     const r = await get(key, '/tasks', { method });
-    assert.deepEqual([r.status, r.headers.get('allow')], [405, 'GET']);
+    assert.deepEqual([r.status, r.headers.get('allow')], [405, 'GET, POST']);
     await r.body?.cancel();
   }
   for (const p of ['/tasks?state=done', '/overview?x=1', '/tasks?status=finished', '/projects/%E0%A4%A', '/search']) {
@@ -136,7 +136,7 @@ Deno.test('sixty requests a minute for each connection', opts, async () => {
 
 Deno.test('nothing private was logged', opts, async () => {
   const all = logs.join('\n');
-  assert.match(all, /v1 \/projects\/:id 200 \d+ms/);
+  assert.match(all, /v1 GET \/projects\/:id 200 \d+ms/);
   assert.ok(!/zebra|garden|quietcollection|private-filename|stn_|Bearer/i.test(all), 'log contains private data');
   await sql.end();
 });
